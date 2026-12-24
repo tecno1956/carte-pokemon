@@ -72,7 +72,7 @@ table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
 th,td{text-align:left;padding:9px 10px 9px 0;border-bottom:1px solid var(--line);font-size:15px}
 .scroll{overflow-x:auto}
 td button{min-height:44px;padding:4px 12px}
-.stack>*+*{margin-top:18px}.inst{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 16px;padding:16px 0;border-bottom:1px solid var(--line)}.inst>label,.inst>.links,.inst>p{grid-column:1/-1;margin:0}.iv{text-align:right}.iv b{display:block;font-size:22px;font-variant-numeric:tabular-nums}@media(min-width:761px){#o-inst{max-width:720px}}summary{cursor:pointer;padding:11px 0;font-weight:600;color:var(--link)}
+.stack>*+*{margin-top:18px}.inst{display:grid;grid-template-columns:minmax(110px,1fr) minmax(0,auto);gap:10px 16px;padding:16px 0;border-bottom:1px solid var(--line)}.inst>label,.inst>.links,.inst>p,.inst>.full{grid-column:1/-1;margin:0}.cands{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.cands button{flex-direction:column;padding:6px;font-size:13px;line-height:1.3;gap:4px;width:92px}.cands button[aria-pressed=true]{border:3px solid var(--sun)}.cands img{border-radius:4px;width:100%}.iv{text-align:right}.iv b{display:block;font-size:22px;font-variant-numeric:tabular-nums}@media(min-width:761px){#o-inst,#o-lang{max-width:720px}}summary{cursor:pointer;padding:11px 0;font-weight:600;color:var(--link)}
 .good{color:var(--good)}.bad{color:var(--bad)}
 .lev{display:grid;grid-template-columns:104px minmax(0,1fr) minmax(170px,240px);gap:8px 22px;padding:20px 0;border-bottom:1px solid var(--line);align-items:center}
 .lev>button{padding:0;border:0;min-height:0}.lev .thumb{margin:0}
@@ -305,13 +305,35 @@ function graded(d,grader,grade,fx){const g=(d.graded||[]).find(x=>x.grader===gra
 let grad=load('carte.grad',{});
 const gkey=(id,vid,lang)=>`${id}|${vid||''}|${lang}`,skey=s=>gkey(s.card.id,vars(s.card)[s.vi].variantId,s.lang),gk=(g,v)=>`${g}|${gnum(v)}`;
 function instVal(s,g,v){const a=grad[skey(s)]?.[gk(g,v)];if(a?.length)return{val:median(a),lo:Math.min(...a),hi:Math.max(...a),rel:a.length>=5?'buona':a.length>=3?'media':'bassa',src:`${a.length>1?`Mediana di ${a.length} prezzi`:'Prezzo'} per ${g} ${v}, ${a.length>1?'inseriti':'inserito'} da te`}}
+/* ---------- prezzi per lingua ----------
+   inglese: TCGplayer (mercato americano); giapponese: prodotto separato su Cardmarket; altre: Cardmarket non distingue la lingua */
+function tcg(v,fx){const t=Object.entries(v.pricing?.tcgplayer||{}).filter(([,z])=>z?.marketPrice>0);if(!fx||!t.length)return null;
+  const first=/1st|prima ed|1a ed/i.test(vname(v)),a=t.filter(([k])=>/reverse/.test(k)===isRev(v)&&/1st/.test(k)===first),z=(a.find(([k])=>/holo/.test(k)===(isHolo(v)||isRev(v)))||a[0])?.[1];
+if(!z)return null;const odd=z.midPrice>0&&z.marketPrice>z.midPrice*1.5; /* vendite anomale: meglio il prezzo richiesto */
+  return{val:(odd?z.midPrice:z.marketPrice)*fx,lo:null,hi:null,rel:odd?'bassa':'media',src:`TCGplayer, carte in inglese ${odd?'in vendita':'vendute'} in America, ${day(v.pricing.tcgplayer.updated)}`}}
+const jaVal=c=>{for(const v of vars(c)){const m=cm(c,v);if(m)return m}return null};
+function rawEst(s,l=s.lang){const v=vars(s.card)[s.vi],a=grad[gkey(s.card.id,v.variantId,l)]?.raw;
+  if(a?.length)return{val:median(a),lo:Math.min(...a),hi:Math.max(...a),rel:a.length>=5?'buona':a.length>=3?'media':'bassa',src:`${a.length>1?`Mediana di ${a.length} prezzi`:'Prezzo'} in ${l.toLowerCase()}, ${a.length>1?'inseriti':'inserito'} da te`};
+  if(l==='Giapponese'){const m=s.ja&&jaVal(s.ja);return m?{...m,src:`Cardmarket, carta giapponese ${s.ja.set.id} ${s.ja.localId}, ${day(m.date)}`}:null}
+  if(l==='Inglese'){const t=tcg(v,s.fx);if(t)return t}
+  const m=cm(s.card,v);return m&&{...m,rel:'bassa',mix:true,src:`Media Cardmarket di tutte le lingue, ${day(m.date)}`}}
+/* cerca la gemella giapponese: stesso Pokemon e stesso illustratore, poi rarita', PS e danni */
+const dmg=c=>(c.attacks||[]).map(a=>a.damage??'').join('/');
+async function loadJa(s,en){s.jaSt='load';s.jaC=[];
+  try{if(!en?.illustrator)throw 0;const dx=en.dexId?.[0],l=await get(API+'ja/cards?illustrator=eq:'+encodeURIComponent(en.illustrator)+(dx?'&dexId=eq:'+dx:'&category=eq:'+encodeURIComponent(en.category)));
+    if(!l.length||!dx&&l.length>12)throw 0;
+    const a=(await Promise.all(l.slice(0,12).map(c=>get(API+'ja/cards/'+encodeURIComponent(c.id)).catch(()=>null)))).filter(Boolean).map(c=>({c,rar:!!en.rarity&&c.rarity===en.rarity,n:2*(c.rarity===en.rarity)+2*(!!en.hp&&c.hp===en.hp)+2*(!!dmg(en)&&dmg(c)===dmg(en))})).sort((x,y)=>y.n-x.n);
+    s.jaC=a.filter(x=>x.n>=2).slice(0,6).map(x=>x.c);const t=a[0];
+    if(t&&t.n>=4&&t.n>(a[1]?.n??0)&&(t.rar||!t.c.rarity&&l.length===1))s.ja=t.c;
+    s.jaSt=s.ja?'auto':s.jaC.length?'pick':'no'}catch{s.jaSt='no'}
+  if(S===s){if(s.lang==='Giapponese')calc();else langs()}}
 function evalu(s){
   if(s.pxy>0)return{val:s.pxy,lo:null,hi:null,rel:'media',src:'Valore letto su Pullaxy, scritto da te'};
   if(s.comps.length){const a=s.comps;return{val:median(a),lo:Math.min(...a),hi:Math.max(...a),rel:a.length>=5?'buona':a.length>=3?'media':'bassa',src:`Mediana di ${a.length} ${a.length>1?'vendite inserite':'vendita inserita'} da te`}}
-  if(s.mode==='graded'){const o=instVal(s,s.grader,s.grade);if(o)return o;if(!s.pi||s.pi.mismatch)return null;const g=graded(s.pi,s.grader,s.grade,s.fx);
-    return g&&{...g,src:g.basis==='last'?`Ultima vendita conclusa, ${day(g.last)}`:`Mediana di ${g.n} vendite concluse in ${g.days} giorni${g.last?', ultima il '+day(g.last):''}`}}
-  const m=cm(s.card,vars(s.card)[s.vi]);if(!m)return null;const k=(opt.cond[s.cond]??100)/100;
-  return{...m,val:m.val*k,lo:m.lo*k,hi:m.hi*k,src:`Cardmarket, ${day(m.date)}${k!==1?`, ridotto al ${Math.round(k*100)}% per lo stato`:''}`}}
+  if(s.mode==='graded'){const o=instVal(s,s.grader,s.grade);if(o)return o;if(!s.pi||s.pi.mismatch||s.lang==='Giapponese')return null;const g=graded(s.pi,s.grader,s.grade,s.fx),ex=s.lang!=='Inglese';
+    return g&&{...g,rel:ex?'bassa':g.rel,src:(ex?'Prezzo di carte in inglese. ':'')+(g.basis==='last'?`Ultima vendita conclusa, ${day(g.last)}`:`Mediana di ${g.n} vendite concluse in ${g.days} giorni${g.last?', ultima il '+day(g.last):''}`)}}
+  const m=rawEst(s);if(!m)return null;const k=(opt.cond[s.cond]??100)/100;
+  return{...m,val:m.val*k,lo:m.lo&&m.lo*k,hi:m.hi&&m.hi*k,src:`${m.src}${k!==1?`, ridotto al ${Math.round(k*100)}% per lo stato`:''}`}}
 const nice=n=>n>=20?Math.round(n):n>=2?Math.round(n*2)/2:Math.max(1,Math.round(n*10)/10);
 const cost=(p,ship)=>p+opt.fix+p*opt.pct/100+ship;
 const maxBuy=(v,ship)=>Math.max(0,(v*(1-opt.margin/100)-ship-opt.fix)/(1+opt.pct/100));
@@ -325,7 +347,8 @@ async function open(c){const my=++seq;$('#card').hidden=true;show([],'Apro la ca
     d.image=d.image||c.image||en?.image;
     const vs=vars(d);let vi=vs.findIndex(v=>cm(d,v));if(vi<0)vi=0;
     const slab=c.slab;
-    S={card:d,en:en?.name||d.name,tier:tier(en?.rarity,d.rarity),enSet:en?.set?.name||d.set.name,year:s?.releaseDate?.slice(0,4),vi,mode:slab?'graded':'raw',cond:'NM',lang:lang==='it'?'Italiano':'Inglese',grader:slab?.grader||'PSA',grade:slab?.grade||'10',cert:'',comps:[],pxy:null,ask:null,ship:opt.ship,pi:null,piErr:'',fx:null};
+    S={card:d,en:en?.name||d.name,tier:tier(en?.rarity,d.rarity),enSet:en?.set?.name||d.set.name,year:s?.releaseDate?.slice(0,4),vi,mode:slab?'graded':'raw',cond:'NM',lang:lang==='it'?'Italiano':'Inglese',grader:slab?.grader||'PSA',grade:slab?.grade||'10',cert:'',comps:[],pxy:null,ask:null,ship:opt.ship,pi:null,piErr:'',fx:null,ja:null,jaC:[],jaSt:'load'};
+    const me=S;rate().then(x=>{me.fx=x;if(S===me)calc()}).catch(()=>{});loadJa(me,en);
     $('#results').hidden=true;draw();if(S.mode==='graded')loadPi();
     $('#card').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
   catch(e){if(my===seq)show([],'Non riesco ad aprire la carta','Controlla la connessione e riprova.')}}
@@ -363,6 +386,9 @@ ${row('Illustratore',c.illustrator)}${S.en!==c.name?row('Nome inglese',S.en):''}
 <div class="panel"><h3>La sto comprando</h3><div class="fields"><label>Prezzo richiesto €<input id="s-ask" inputmode="decimal"></label><label>Spedizione €<input id="s-ship" inputmode="decimal" value="${esc(String(S.ship).replace('.',','))}"></label></div><div id="o-buy" style="margin-top:14px"></div></div></div>
 </div></section>
 <section class="band" id="o-grades" style="padding-top:0"></section>
+<section class="band" style="padding-top:0"><div class="in stack"><h2>Quanto vale in ogni lingua</h2>
+<p class="small">Valori per una carta non gradata in ottimo stato. Scrivi i prezzi di vendita trovati per ogni lingua, separati da spazio: contano più della stima automatica.</p>
+<div id="o-lang"></div></div></section>
 <section class="band" style="padding-top:0"><div class="in stack"><h2>Quanto vale con ogni istituto</h2>
 <label style="max-width:160px">Voto<select id="s-gg">${opts(GRADES,S.gg||(S.mode==='graded'?S.grade:'10'))}</select></label>
 <p class="small">Apri le vendite concluse su eBay e scrivi i prezzi trovati, separati da spazio. Restano salvati per questa carta, versione e lingua. Con un istituto poco conosciuto la carta può valere quanto una non gradata.</p>
@@ -374,7 +400,19 @@ ${row('Illustratore',c.illustrator)}${S.en!==c.name?row('Nome inglese',S.en):''}
 <p class="small">Descrivi sempre graffi, pieghe e bordi rovinati: evita contestazioni.</p>
 <div class="links"><button data-copy="a-title">Copia titolo</button><button data-copy="a-text">Copia descrizione</button><button data-copy="a-price">Copia prezzo</button><a class="btn" href="https://www.vinted.it/items/new" target="_blank" rel="noopener">Apri Vinted</a><button class="main" id="add">Aggiungi alle mie carte</button></div></div></section>`;
   calc()}
-function iline(g){const v=$('#s-gg').value,o=instVal(S,g,v)||(S.pi&&!S.pi.mismatch&&S.fx?graded(S.pi,g,v,S.fx):null),raw=cm(S.card,vars(S.card)[S.vi])?.val,d=o&&raw?o.val-raw:null;
+const LG=['Italiano','Inglese','Giapponese'];
+function lline(l){const o=rawEst(S,l),t=l==='Giapponese'&&!o?S.jaSt==='load'?'Cerco la carta…':'':o?.src||'';return`<b>${o?eur(o.val):'–'}</b>${t?`<span class="small ${o?.mix?'bad':''}">${esc(t)}</span>`:''}`}
+function langs(){const c=S.card,num=x=>x.localId+(x.set.cardCount?.official?'/'+x.set.cardCount.official:''),k=l=>gkey(c.id,vars(c)[S.vi].variantId,l);
+  const q={Italiano:`${c.name} ${num(c)} ita`,Inglese:`${S.en} ${num(c)} english`,Giapponese:`${S.en} ${S.ja?num(S.ja):''} japanese`};
+  const cand=x=>`<button data-ja="${esc(x.id)}" aria-pressed="${S.ja?.id===x.id}">${x.image?`<img alt="" src="${esc(x.image)}/low.webp">`:''}<span>${esc(x.set.id)} ${esc(x.localId)}<br>${eur(jaVal(x)?.val)}</span></button>`;
+  const ja=S.jaSt==='load'?'':S.jaC.length?`<p class="small">${S.ja?S.jaSt==='auto'?'Abbinata in automatico: controlla che il disegno sia lo stesso.':'Carta giapponese scelta da te.':'Scegli la carta con lo stesso disegno.'}</p><div class="cands">${S.jaC.map(cand).join('')}</div>`:'<p class="small">Non ho trovato la carta giapponese corrispondente: potrebbe non esistere o mancare nel catalogo.</p>';
+  $('#o-lang').innerHTML=[...LG,...(LG.includes(S.lang)?[]:[S.lang])].map(l=>`<div class="inst"><div><h3>${esc(l)}</h3>${l===S.lang?'<span class="small">La tua copia</span>':''}</div><div class="iv" data-lv="${esc(l)}">${lline(l)}</div>${l==='Giapponese'?`<div class="full">${ja}</div>`:''}
+<label>Prezzi in ${esc(l.toLowerCase())}<input data-lp="${esc(l)}" inputmode="text" autocomplete="off" value="${esc((grad[k(l)]?.raw||[]).join(' ').replace(/\./g,','))}"></label>
+<div class="links"><a class="btn" target="_blank" rel="noopener" href="${esc('https://www.ebay.it/sch/i.html?_nkw='+encodeURIComponent(q[l]||`${S.en} ${num(c)}`)+'&LH_Sold=1&LH_Complete=1')}">eBay, venduti</a>${l===S.lang?'':`<button data-ul="${esc(l)}">Usa</button>`}</div></div>`).join('')}
+function syncRaw(l){let ch=0;const k=gkey(S.card.id,vars(S.card)[S.vi].variantId,l),o=rawEst(S,l);for(const x of inv)if(x.mode==='raw'&&x.status!=='Venduta'&&!x.pxy&&!x.comps?.length&&gkey(x.cid,x.vid,x.lang)===k){x.raw=o?.val??null;x.val=o?o.val*(opt.cond[x.cond]??100)/100:null;x.mix=!!o?.mix;x.vdate=o?Date.now():null;ch=1}if(ch)save('carte.inv',inv)}
+function setLang(l,txt){const k=gkey(S.card.id,vars(S.card)[S.vi].variantId,l),a=txt.split(/[\s;]+/).map(num).filter(n=>n>0),o=grad[k]||(grad[k]={});if(a.length)o.raw=a;else delete o.raw;if(!Object.keys(o).length)delete grad[k];
+  save('carte.grad',grad);syncRaw(l);document.querySelector(`[data-lv="${l}"]`).innerHTML=lline(l);if(S.lang===l&&S.mode==='raw')calc(false)}
+function iline(g){const v=$('#s-gg').value,o=instVal(S,g,v)||(S.pi&&!S.pi.mismatch&&S.fx&&S.lang!=='Giapponese'?graded(S.pi,g,v,S.fx):null),raw=rawEst(S)?.val,d=o&&raw?o.val-raw:null;
   return`<b>${o?eur(o.val):'–'}</b>${d!=null?`<span class="small ${d<0?'bad':''}">${d<0?'':'+'}${eur(d)} rispetto a non gradata</span>`:''}`}
 function inst(){const v=$('#s-gg').value,c=S.card,n=c.localId+(c.set.cardCount?.official?'/'+c.set.cardCount.official:''),was=[...document.querySelectorAll('#o-inst details')].map(d=>d.open),k=skey(S);
   $('#o-inst').innerHTML=INST.map(([t,l],i)=>`<details${(was.length?was[i]:i===0||l.some(x=>x[0]===S.grader))?' open':''}><summary>${esc(t)}</summary>${l.map(([g,p,,q])=>`<div class="inst"><div><h3>${esc(g)}</h3><span class="small">${esc(p)}</span></div><div class="iv" data-iv="${esc(g)}">${iline(g)}</div>
@@ -385,23 +423,23 @@ function inst(){const v=$('#s-gg').value,c=S.card,n=c.localId+(c.set.cardCount?.
 function setInst(g,txt){const v=$('#s-gg').value,k=skey(S),a=txt.split(/[\s;]+/).map(num).filter(n=>n>0),o=grad[k]||(grad[k]={});if(a.length)o[gk(g,v)]=a;else delete o[gk(g,v)];if(!Object.keys(o).length)delete grad[k];
   save('carte.grad',grad);let ch=0;for(const x of inv)if(x.mode==='graded'&&x.status!=='Venduta'&&!x.pxy&&!x.comps?.length&&gkey(x.cid,x.vid,x.lang)===k&&gk(x.grader,x.grade)===gk(g,v)){x.val=a.length?median(a):null;x.vdate=a.length?Date.now():null;ch=1}
   if(ch)save('carte.inv',inv);document.querySelector(`[data-iv="${g}"]`).innerHTML=iline(g);if(S.mode==='graded')calc(false)}
-function links(){const c=S.card,g=S.mode==='graded'?` ${S.grader} ${S.grade}`:'',q=`${S.en} ${c.localId}${c.set.cardCount?.official?'/'+c.set.cardCount.official:''}${g}`,e=encodeURIComponent;
-  const cmId=vars(c)[S.vi].thirdParty?.cardmarket||vars(c)[S.vi].pricing?.cardmarket?.idProduct;
-  return[['eBay, venduti','https://www.ebay.it/sch/i.html?_nkw='+e(q)+'&LH_Sold=1&LH_Complete=1'],['Vinted','https://www.vinted.it/catalog?search_text='+e(`${c.name} ${c.localId}${g}`)],['Cardmarket',cmId?'https://www.cardmarket.com/it/Pokemon/Products?idProduct='+cmId:'https://www.cardmarket.com/it/Pokemon/Products/Search?searchString='+e(S.en)],['PriceCharting','https://www.pricecharting.com/search-products?type=prices&q='+e(`${S.en} ${c.localId} ${S.enSet}`)]]}
+function links(){const c=S.lang==='Giapponese'&&S.ja?{...S.card,localId:S.ja.localId,set:S.ja.set}:S.card,lt={Italiano:' ita',Giapponese:' japanese'}[S.lang]||'',g=S.mode==='graded'?` ${S.grader} ${S.grade}`:'',q=`${S.en} ${c.localId}${c.set.cardCount?.official?'/'+c.set.cardCount.official:''}${g}`,e=encodeURIComponent,jv=c===S.card?vars(c)[S.vi]:vars(S.ja).find(v=>cm(S.ja,v))||vars(S.ja)[0];
+  const cmId=jv.thirdParty?.cardmarket||jv.pricing?.cardmarket?.idProduct;
+  return[['eBay, venduti','https://www.ebay.it/sch/i.html?_nkw='+e(q+lt)+'&LH_Sold=1&LH_Complete=1'],['Vinted','https://www.vinted.it/catalog?search_text='+e(`${c.name} ${c.localId}${g}`)],['Cardmarket',cmId?'https://www.cardmarket.com/it/Pokemon/Products?idProduct='+cmId:'https://www.cardmarket.com/it/Pokemon/Products/Search?searchString='+e(S.en)],['PriceCharting','https://www.pricecharting.com/search-products?type=prices&q='+e(`${S.en} ${c.localId} ${S.enSet}`)]]}
 function calc(ad=true){const r=evalu(S),c=S.card,gr=S.mode==='graded';S.r=r;
   document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===S.mode));
   $('#b-raw').hidden=gr;$('#b-graded').hidden=!gr;
   $('#o-links').innerHTML=links().map(([t,u])=>`<a class="btn" target="_blank" rel="noopener" href="${esc(u)}">${t}</a>`).join('');
   const site=IALL.find(i=>i[0]===S.grader)?.[2],cu=gr&&/^\d{5,}$/.test(S.cert)?S.grader==='PSA'?'https://www.psacard.com/cert/'+S.cert:S.grader==='CGC'?'https://www.cgccards.com/certlookup/'+S.cert+'/':'':'';
   $('#o-cert').innerHTML=gr?(cu?`<a href="${cu}" target="_blank" rel="noopener">Verifica il certificato sul sito ${S.grader}</a>`:site?`Prima di comprare, <a href="${site}" target="_blank" rel="noopener">verifica il certificato sul sito ${esc(S.grader)}</a>.`:'Prima di comprare, verifica il certificato sul sito dell\'istituto.'):'';
-  const warn=!S.pxy&&!S.comps.length&&(S.lang==='Giapponese'||S.lang==='Altra lingua')?`<p class="bad">Il prezzo si riferisce all'edizione occidentale. Per una carta in ${S.lang==='Giapponese'?'giapponese':'un\'altra lingua'} scrivi il valore di Pullaxy o le vendite trovate.</p>`:'';
+  const warn=r?.mix?`<p class="bad" style="margin-top:8px"><b>Prezzo non separato per lingua:</b> Cardmarket mescola le lingue occidentali. Per una carta in ${esc(S.lang==='Altra lingua'?'un\'altra lingua':S.lang.toLowerCase())} scrivi il valore di Pullaxy o le vendite trovate.</p>`:'';
   let h;
   if(r){h=`<h3>Valore stimato${gr?` ${esc(S.grader)} ${esc(S.grade)}`:''}</h3><p class="price">${eur(r.val)}</p><p>${esc(r.src)}</p>
 <p class="small">${r.lo&&r.hi&&r.hi>r.lo?`Da ${eur(r.lo)} a ${eur(r.hi)}. `:''}Affidabilità ${r.rel}${r.rel==='bassa'?': controlla le vendite reali prima di decidere':''}.</p>${warn}`;
     h+=r.val<2?`<p style="margin-top:12px"><b>Vale poco da sola:</b> conviene venderla in un lotto.</p>`:`<div class="nums"><div><b>${eur(nice(r.val*(1+opt.hag/100)))}</b><span>Prezzo da mettere</span></div><div><b>${eur(nice(r.val*(1-opt.hag/100)))}</b><span>Minimo da accettare</span></div><div><b>${eur(maxBuy(r.val,S.ship))}</b><span>Massimo per comprarla</span></div></div>`;
-    if(!gr&&!S.pxy&&!S.comps.length){const tp=vars(c)[S.vi].pricing?.tcgplayer;h+=`<table><tr><th scope="row">Tendenza</th><td>${eur(r.trend)}</td></tr><tr><th scope="row">Media 7 giorni</th><td>${eur(r.avg7)}</td></tr><tr><th scope="row">Media 30 giorni</th><td>${eur(r.avg30)}</td></tr><tr><th scope="row">Offerta più bassa</th><td>${eur(r.low)}</td></tr></table><p class="small" style="margin-top:8px">Cardmarket unisce tutte le lingue e gli stati.</p>`}
+    if(r.trend!=null){const tp=vars(c)[S.vi].pricing?.tcgplayer;h+=`<table><tr><th scope="row">Tendenza</th><td>${eur(r.trend)}</td></tr><tr><th scope="row">Media 7 giorni</th><td>${eur(r.avg7)}</td></tr><tr><th scope="row">Media 30 giorni</th><td>${eur(r.avg30)}</td></tr><tr><th scope="row">Offerta più bassa</th><td>${eur(r.low)}</td></tr></table><p class="small" style="margin-top:8px">${r.mix?'Cardmarket unisce le lingue occidentali e tutti gli stati.':'Prezzi della carta giapponese, in tutti gli stati.'}</p>`}
   }else{h=`<h3>Valore stimato</h3><p class="price">–</p>`;
-    h+=gr?S.loading?'<p>Cerco le vendite concluse…</p>':!opt.key?`<p>Per il prezzo automatico delle gradate aggiungi la chiave gratuita, oppure scrivi il valore di Pullaxy o le vendite trovate su eBay.</p><p style="margin-top:12px"><button data-tab="opz">Aggiungi la chiave</button></p>`:`<p>${esc(S.piErr||(S.pi?.mismatch?'PokeInvest non distingue questa versione dalle altre.':`Nessuna vendita registrata per ${S.grader} ${S.grade}.`))} Scrivi il valore di Pullaxy o le vendite trovate su eBay.</p>`:'<p>Cardmarket non ha un prezzo per questa versione. Scegline un\'altra, oppure scrivi il valore di Pullaxy o le vendite trovate.</p>'}
+    h+=gr?S.loading?'<p>Cerco le vendite concluse…</p>':!opt.key?`<p>Per il prezzo automatico delle gradate aggiungi la chiave gratuita, oppure scrivi il valore di Pullaxy o le vendite trovate su eBay.</p><p style="margin-top:12px"><button data-tab="opz">Aggiungi la chiave</button></p>`:`<p>${esc(S.piErr||(S.pi?.mismatch?'PokeInvest non distingue questa versione dalle altre.':`Nessuna vendita registrata per ${S.grader} ${S.grade}.`))} Scrivi il valore di Pullaxy o le vendite trovate su eBay.</p>`:S.lang==='Giapponese'?`<p>${S.jaSt==='load'?'Cerco la carta giapponese…':'Non ho un prezzo giapponese sicuro. In "Quanto vale in ogni lingua" scegli la carta giusta, oppure scrivi i prezzi trovati.'}</p>`:'<p>Cardmarket non ha un prezzo per questa versione. Scegline un\'altra, oppure scrivi il valore di Pullaxy o le vendite trovate.</p>'}
   $('#o-val').innerHTML=h;buy();
   $('#a-price').value=r?String(nice(r.val*(1+opt.hag/100))).replace('.',','):'';$('#a-pnote').textContent=r?`Valore stimato ${eur(r.val)} più ${opt.hag}% per trattare. Puoi cambiarlo.`:'Manca una stima: scrivi tu il prezzo o inserisci le vendite trovate.';
   const gl=gr&&S.pi?.graded?.length&&S.fx?S.pi:null;
@@ -409,15 +447,15 @@ function calc(ad=true){const r=evalu(S),c=S.card,gr=S.mode==='graded';S.r=r;
   $('#o-grades').innerHTML=gl?`<div class="in stack"><h2>Quanto vale per ogni voto</h2><p>${esc(gl.name)}, ${esc(gl.set_name)}. <a href="https://www.pokeinvest.io" target="_blank" rel="noopener">Prices by PokeInvest</a>, convertiti da dollari.</p>
 ${gl.other_printings?.length?`<label>Se la stampa non è quella giusta, scegli<select id="s-print"><option value="">${esc(gl.name)}</option>${gl.other_printings.map(o=>`<option value="${esc(o.pokeinvest_id)}">${esc(o.name)}</option>`).join('')}</select></label>`:''}
 <div class="scroll"><table><thead><tr><th>Voto</th><th>Prezzo</th><th>Vendite</th><th></th></tr></thead><tbody>${gl.graded.filter(g=>g.median_usd>0).map(g=>`<tr><td>${esc(g.grader)} ${esc(g.grade)}</td><td>${eur(g.median_usd*S.fx)}</td><td>${esc(g.sales)}</td><td><button data-g="${esc(g.grader)}" data-v="${esc(g.grade)}">Usa</button></td></tr>`).join('')}</tbody></table></div></div>`:'';
-  if(ad){advert();inst()}}
+  if(ad){advert();langs();inst()}}
 function buy(){const r=S.r,o=$('#o-buy');if(S.ask==null){o.innerHTML='<p class="small">Scrivi il prezzo dell\'annuncio per sapere se conviene.</p>';return}
   const t=cost(S.ask,S.ship);if(!r){o.innerHTML=`<p>Ti costa in tutto <b>${eur(t)}</b>. Manca il valore per dire se conviene.</p>`;return}
   const g=r.val-t,m=g/r.val*100,ok=S.ask<=maxBuy(r.val,S.ship);
   o.innerHTML=`<p class="verdict ${ok?'good':g>0?'':'bad'}">${ok?'Conviene':g>0?'Margine basso':'Troppo cara'}</p><p>Ti costa in tutto <b>${eur(t)}</b>. Rivendendola al valore stimato ${g>=0?'guadagni':'perdi'} <b>${eur(Math.abs(g))}</b>${g>=0?` (${Math.round(m)}% del valore)`:''}.</p>${r.rel==='bassa'?'<p class="small">Stima poco affidabile: controlla le vendite reali.</p>':''}`}
-function advert(){const c=S.card,gr=S.mode==='graded',v=vars(c)[S.vi],n=c.localId+(c.set.cardCount?.official?'/'+c.set.cardCount.official:''),cond=CONDS.find(x=>x[0]===S.cond)[1];
+function advert(){const J=S.lang==='Giapponese'?S.ja:null,c=J?{...S.card,localId:J.localId,set:{...J.set,name:`${J.set.name} (${J.set.id})`}}:S.card,gr=S.mode==='graded',v=vars(S.card)[S.vi],n=c.localId+(c.set.cardCount?.official?'/'+c.set.cardCount.official:''),cond=CONDS.find(x=>x[0]===S.cond)[1];
   const vn=/^(normale|normal|unica versione)$/i.test(vname(v))?'':vname(v);
-  $('#a-title').value=`Carta Pokémon ${c.name} ${n}${gr?` ${S.grader} ${S.grade}`:''} ${c.set.name}`;
-  $('#a-text').value=[`Carta Pokémon ${c.name}${S.en!==c.name?` (${S.en})`:''}`,'',`Espansione: ${c.set.name}${S.year?` (${S.year})`:''}`,`Numero: ${n}`,c.rarity&&`Rarità: ${c.rarity}`,vn&&`Versione: ${vn}`,`Lingua: ${S.lang}`,gr?`Gradazione: ${S.grader} ${S.grade}${S.cert?`, certificato n. ${S.cert}`:''}`:`Stato: ${cond}. Guarda bene le foto.`,'',gr?'Spedizione protetta con imballo rigido.':'Spedita in bustina e custodia rigida.','','#pokemon #cartepokemon #pokemontcg'+(gr?` #${S.grader.toLowerCase()} #gradata`:'')].filter(x=>x!==undefined&&x!==false&&x!=='' ||x==='').join('\n')}
+  $('#a-title').value=`Carta Pokémon ${c.name} ${n}${gr?` ${S.grader} ${S.grade}`:''}${/Inglese|Giapponese/.test(S.lang)?` in ${S.lang.toLowerCase()}`:''} ${J?J.set.id:c.set.name}`;
+  $('#a-text').value=[`Carta Pokémon ${c.name}${S.en!==c.name?` (${S.en})`:''}`,'',`Espansione: ${c.set.name}${S.year&&!J?` (${S.year})`:''}`,`Numero: ${n}`,c.rarity&&`Rarità: ${c.rarity}`,vn&&`Versione: ${vn}`,`Lingua: ${S.lang}`,gr?`Gradazione: ${S.grader} ${S.grade}${S.cert?`, certificato n. ${S.cert}`:''}`:`Stato: ${cond}. Guarda bene le foto.`,'',gr?'Spedizione protetta con imballo rigido.':'Spedita in bustina e custodia rigida.','','#pokemon #cartepokemon #pokemontcg'+(gr?` #${S.grader.toLowerCase()} #gradata`:'')].filter(x=>x!==undefined&&x!==false&&x!=='' ||x==='').join('\n')}
 async function loadPi(forced){const s=S;s.pi=null;s.piErr='';if(!opt.key){calc();return}
   const tok=s.tok=(s.tok||0)+1;s.loading=true;calc();
   try{const[d,fx]=await Promise.all([piFor(vars(s.card)[s.vi],false,forced),rate()]);if(S!==s||tok!==s.tok)return;s.pi=d;s.fx=fx;s.piId=forced||null}catch(e){if(S!==s||tok!==s.tok)return;s.piErr=piMsg(e)}
@@ -427,9 +465,9 @@ async function loadPi(forced){const s=S;s.pi=null;s.piErr='';if(!opt.key){calc()
 /* il valore Pullaxy vale solo per quella versione, lingua e voto: se cambiano, si svuota */
 function noPxy(){S.pxy=null;const i=$('#s-pxy');if(i)i.value=''}
 function setPxy(x,n){n=n>0?n:null;if(n){if(!x.pxy)x.auto={val:x.val,vdate:x.vdate};x.val=n;x.vdate=Date.now()}else if(x.pxy){x.val=x.auto?.val??null;x.vdate=x.auto?.vdate??null;x.auto=null}x.pxy=n}
-const vline=x=>(x.lot?'':`<p>Valore <b>${eur(x.val)}</b>${x.vdate?` <span class="small">${x.pxy?'da Pullaxy, ':''}al ${day(x.vdate)}</span>`:''}</p>${x.mode==='graded'&&x.val==null&&x.raw?`<p class="small">Senza gradazione vale circa ${eur(x.raw)}.</p>`:''}`)+hint(x);
+const vline=x=>(x.lot?'':`<p>Valore <b>${eur(x.val)}</b>${x.vdate?` <span class="small">${x.pxy?'da Pullaxy, ':x.mode==='raw'&&!x.comps?.length&&x.mix!==false?'media di tutte le lingue, ':''}al ${day(x.vdate)}</span>`:''}</p>${x.mode==='graded'&&x.val==null&&x.raw?`<p class="small">Senza gradazione vale circa ${eur(x.raw)}.</p>`:''}`)+hint(x);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
-function add(){const c=S.card,v=vars(c)[S.vi],au=S.pxy?evalu({...S,pxy:null}):null;inv.unshift({id:uid(),cid:c.id,lang:S.lang,src:S.lang==='Italiano'?'it':'en',name:c.name,set:c.set.name,no:c.localId,rarity:c.rarity||'',tier:S.tier,image:c.image||'',vid:v.variantId||'',vname:vname(v),mode:S.mode,cond:S.cond,grader:S.grader,grade:S.grade,cert:S.cert,comps:[...S.comps],pxy:S.pxy,auto:S.pxy?{val:au?.val??null,vdate:au?Date.now():null}:null,pi:S.piId||null,val:S.r?.val??null,raw:cm(c,v)?.val??null,vdate:S.r?Date.now():null,paid:S.ask!=null?Math.round(cost(S.ask,S.ship)*100)/100:null,price:num($('#a-price').value),sold:null,status:'In casa',added:Date.now()});
+function add(){const J=S.lang==='Giapponese'?S.ja:null,c=S.card,v=vars(c)[S.vi],au=S.pxy?evalu({...S,pxy:null}):null;inv.unshift({id:uid(),cid:c.id,lang:S.lang,src:S.lang==='Italiano'?'it':'en',name:c.name,set:J?`Giappone, ${J.set.id}`:c.set.name,no:J?J.localId:c.localId,jid:J?.id||null,mix:!S.pxy&&!!S.r?.mix,rarity:c.rarity||'',tier:S.tier,image:c.image||'',vid:v.variantId||'',vname:vname(v),mode:S.mode,cond:S.cond,grader:S.grader,grade:S.grade,cert:S.cert,comps:[...S.comps],pxy:S.pxy,auto:S.pxy?{val:au?.val??null,vdate:au?Date.now():null}:null,pi:S.piId||null,val:S.r?.val??null,raw:rawEst(S)?.val??null,vdate:S.r?Date.now():null,paid:S.ask!=null?Math.round(cost(S.ask,S.ship)*100)/100:null,price:num($('#a-price').value),sold:null,status:'In casa',added:Date.now()});
   if(save('carte.inv',inv))toast('Carta aggiunta.','Vedi',()=>tab('carte'))}
 function totals(){const own=inv.filter(x=>x.status!=='Venduta'),so=inv.filter(x=>x.status==='Venduta'&&x.sold!=null),sum=(a,k)=>a.reduce((t,x)=>t+(x[k]||0),0),known=so.filter(x=>x.paid!=null);
   const miss=so.length-known.length,nv=own.filter(x=>x.val==null).length;
@@ -452,8 +490,8 @@ async function refresh(){const b=$('#refresh'),a=inv.filter(x=>x.status!=='Vendu
   for(const x of a){b.textContent=`Aggiorno ${ok+ko+1} di ${a.length}…`;
     try{let c;try{c=await get(API+x.src+'/cards/'+encodeURIComponent(x.cid))}catch(e){if(e.status!==404)throw e;c=await get(API+(x.src==='it'?'en':'it')+'/cards/'+encodeURIComponent(x.cid))}
       let vi=vars(c).findIndex(v=>x.vid&&v.variantId===x.vid);if(vi<0)vi=x.vid?-1:0;if(vi<0)throw 0;
-      x.raw=cm(c,vars(c)[vi])?.val??null;const s={...x,card:c,vi,comps:[]};if(x.mode==='graded'&&!instVal(s,x.grader,x.grade)){if(!opt.key)throw 0;s.pi=await piFor(vars(c)[vi],false,x.pi);s.fx=await rate()}
-      const r=evalu(s);if(!r)throw 0;x.val=r.val;x.vdate=Date.now();ok++}catch{ko++}}
+      const s={...x,card:c,vi,comps:[],ja:x.lang==='Giapponese'&&x.jid?await get(API+'ja/cards/'+encodeURIComponent(x.jid)):null,fx:x.lang==='Inglese'?await rate().catch(()=>null):null};x.raw=rawEst(s)?.val??null;if(x.mode==='graded'&&!instVal(s,x.grader,x.grade)){if(!opt.key)throw 0;s.pi=await piFor(vars(c)[vi],false,x.pi);s.fx=await rate()}
+      const r=evalu(s);if(!r)throw 0;x.val=r.val;x.mix=!!r.mix;x.vdate=Date.now();ok++}catch{ko++}}
   save('carte.inv',inv);b.disabled=false;b.textContent='Aggiorna i valori';list();
   const man=inv.filter(x=>x.status!=='Venduta'&&(x.pxy||x.comps?.length)).length;
   toast(`${ok} aggiornate${ko?`, ${ko} non aggiornate`:''}${man?`, ${man} con prezzi a mano lasciate com'erano`:''}.`)}
@@ -493,7 +531,7 @@ ${bad.length?tab(['Carta','Valore','Venduta','Mancato'],bad.slice(0,10).map(({x,
   const np=inP.length-so.length,nd=pre?all.filter(x=>!okd(x)).length:0;
   if(np)h+=`<p class="small">${one(np,'carta venduta','carte vendute')} senza prezzo di vendita, non ${np===1?'contata':'contate'}.</p>`;
   if(nd)h+=`<p class="small">${one(nd,'vendita senza data','vendite senza data')}, ${nd===1?'visibile':'visibili'} solo in "Da sempre".</p>`;
-  h+=`<section class="stack"><h2>Da correggere adesso</h2>${risk.length?`<p>${one(risk.length,'carta in vendita costa','carte in vendita costano')} meno del valore stimato. Se le vendi così rinunci a circa <b class="bad">${eur(sum(risk,o=>o.d))}</b>.</p>${tab(['Carta','Valore','In vendita a','Differenza'],risk.map(({x,d})=>[nm(x),eur(x.val),eur(x.price),eur(d)]))}<p class="small">Prima di alzare il prezzo controlla lo stato della carta: se è rovinata, il prezzo basso può essere giusto.</p>`:'<p>Nessuna carta in vendita risulta sotto il valore stimato.</p>'}</section>`;
+  h+=`<section class="stack"><h2>Da correggere adesso</h2>${risk.length?`<p>${one(risk.length,'carta in vendita costa','carte in vendita costano')} meno del valore stimato. Se le vendi così rinunci a circa <b class="bad">${eur(sum(risk,o=>o.d))}</b>.</p>${tab(['Carta','Valore','In vendita a','Differenza'],risk.map(({x,d})=>[nm(x),eur(x.val),eur(x.price),eur(d)]))}<p class="small">Prima di alzare il prezzo controlla stato e lingua: molti valori sono una media di tutte le lingue. Con il valore Pullaxy il confronto è più preciso.</p>`:'<p>Nessuna carta in vendita risulta sotto il valore stimato.</p>'}</section>`;
   $('#st-o').innerHTML=h}
 
 /* carte possedute: tutto quello che non e' venduto, in casa o in vendita */
@@ -506,7 +544,7 @@ function coll(sum,nm,one,box,tab){const own=inv.filter(x=>x.status!=='Venduta');
   if(n.length)h+=`<p class="small">${n.join(' ')}</p>`;
   const grp=f=>{const m=new Map;for(const x of own.filter(x=>!x.lot)){const k=f(x);if(k==null)continue;m.has(k)||m.set(k,[]);m.get(k).push(x)}return[...m].sort((a,b)=>V(b[1])-V(a[1])).map(([k,a])=>{const q=a.filter(x=>x.val!=null).length;return[esc(k),a.length,q?eur(V(a))+(q<a.length?' *':''):'–']})};
   const gi=grp(x=>x.mode==='graded'?x.grader||'Altro':null),S1=grp(x=>x.set||'Senza espansione'),HD=n=>[n,'Carte','Valore'],st=nv.length?'<p class="small">* Alcune carte non hanno ancora un valore.</p>':'';
-  if(S1.length)h+=`<h3>Per espansione</h3>${tab(HD('Espansione'),S1.slice(0,8))}${S1.length>8?`<details><summary>Vedi le altre ${S1.length-8}</summary>${tab(HD('Espansione'),S1.slice(8))}</details>`:''}<h3>Per tipo</h3>${tab(HD('Tipo'),grp(x=>x.mode==='graded'?'Gradate':'Non gradate'))}${gi.length?`<h3>Gradate per istituto</h3>${tab(HD('Istituto'),gi)}`:''}${st}`;
+  if(S1.length)h+=`<h3>Per espansione</h3>${tab(HD('Espansione'),S1.slice(0,8))}${S1.length>8?`<details><summary>Vedi le altre ${S1.length-8}</summary>${tab(HD('Espansione'),S1.slice(8))}</details>`:''}<h3>Per lingua</h3>${tab(HD('Lingua'),grp(x=>x.lang||'Non indicata'))}<h3>Per tipo</h3>${tab(HD('Tipo'),grp(x=>x.mode==='graded'?'Gradate':'Non gradate'))}${gi.length?`<h3>Gradate per istituto</h3>${tab(HD('Istituto'),gi)}`:''}${st}`;
   const top=[...v].sort((a,b)=>b.val-a.val).slice(0,5);if(top.length)h+=`<h3>Le più preziose</h3>${tab(['Carta','Valore'],top.map(x=>[nm(x),eur(x.val)]))}`;
   $('#st-c').innerHTML=h}
 
@@ -520,6 +558,8 @@ $('#o-save').onclick=()=>{const o={...opt,key:$('#o-key').value.trim(),cond:{...
 document.addEventListener('click',async e=>{if(e.target.closest('[data-rare]')){e.preventDefault();tab('rare');return}const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.tab)tab(d.tab);else if(d.pick)open(found[d.pick]);else if(d.ex)open(EX[d.ex]);else if(d.lev){tab('valuta');open(LX[d.lev])}
   else if(d.mode){if(S.mode===d.mode)return;S.mode=d.mode;S.comps=[];$('#s-comps').value='';noPxy();if(d.mode==='graded'&&!S.pi)loadPi();else calc()}
+  else if(d.ja){S.ja=S.jaC.find(x=>x.id===d.ja);S.jaSt='mano';syncRaw('Giapponese');calc()}
+  else if(d.ul){S.lang=d.ul;$('#s-lang').value=d.ul;noPxy();calc();$('#o-val').scrollIntoView({block:'center'})}
   else if('use'in d){const v=$('#s-gg').value;if(S.mode!=='graded'){S.mode='graded';S.comps=[];$('#s-comps').value=''}noPxy();S.grader=d.use;S.grade=v;$('#s-grader').value=d.use;$('#s-grade').value=v;S.pi?calc():loadPi();$('#o-val').scrollIntoView({block:'center'})}
   else if(d.g){noPxy();S.grader=d.g;S.grade=d.v;const g=$('#s-grader');if(![...g.options].some(o=>o.value===d.g))g.add(new Option(d.g,d.g));g.value=d.g;$('#s-grade').value=d.v;calc();$('#o-val').scrollIntoView({block:'center'})}
   else if(d.copy){const f=$('#'+d.copy);try{await navigator.clipboard.writeText(f.value);toast('Copiato.')}catch{f.select();document.execCommand('copy')?toast('Copiato.'):toast('Seleziona il testo e copialo.')}}
@@ -530,6 +570,7 @@ document.addEventListener('input',e=>{const t=e.target,v=t.value;
   if(t.id==='inv-q')list();if(!S)return;
   if(t.id==='s-grade'){noPxy();S.grade=v.trim().replace(',','.');calc()}
   else if(t.id==='s-cert'){S.cert=v.trim();calc()}
+  else if(t.dataset.lp)setLang(t.dataset.lp,v);
   else if(t.dataset.gv)setInst(t.dataset.gv,v);
   else if(t.id==='s-pxy'){const n=num(v);S.pxy=n>0?n:null;calc(false)}
   else if(t.id==='s-comps'){S.comps=v.split(/[\s;]+/).map(num).filter(n=>n>0);calc(false)}
