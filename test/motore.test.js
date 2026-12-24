@@ -193,3 +193,10 @@ test('scelta dell\'utente: fonte o valore, mai presentata come verificata', () =
 });
 test('prezzi scritti a mano lontani dall\'indice: bloccati finché non scegli', () => { const m = [100, 101, 99].map(p => M.record({ price: p, kind: 'mano', source: 'Tu', lang: 'Italiano' })), ix = { val: 900, mixed: true, src: 'i' }; assert.equal(est(m, { index: ix }).kind, 'discordante'); assert.equal(est(m, { index: ix, override: 500 }).val, 500); });
 test('soglia alzata: valgono solo gli altri fattori di affidabilità', () => { const r = run(around(100), { val: 300 }, { maxRatio: 4 }); assert.equal(r.kind, 'vendite'); assert.equal(r.rel, 'buona'); assert.equal(M.hold(r), ''); });
+test('Charizard prima edizione, solo indice 2.455 non attribuibile alla versione: riferimento, non valore', () => {
+  const ix = { val: 2455, mixed: true, shared: true }, r = run([], ix);
+  assert.equal(r.kind, 'indice'); assert.equal(r.val, 2455); assert.ok(M.unattributed(r)); assert.notEqual(M.hold(r), '');
+  /* indice della versione esatta, vendite vere, scelta dell'utente: come prima */
+  assert.equal(M.unattributed(run([], { val: 2455, mixed: true })), false); assert.equal(M.unattributed(run(around(2400), ix)), false);
+  for (const c of ['indice', 3000]) assert.equal(M.unattributed(run([], ix, { choice: c })), false);
+});
