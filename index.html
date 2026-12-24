@@ -388,6 +388,7 @@ ${row('Illustratore',c.illustrator)}${S.en!==c.name?row('Nome inglese',S.en):''}
 <section class="band" id="o-grades" style="padding-top:0"></section>
 <section class="band" style="padding-top:0"><div class="in stack"><h2>Quanto vale in ogni lingua</h2>
 <p class="small">Valori per una carta non gradata in ottimo stato. Scrivi i prezzi di vendita trovati per ogni lingua, separati da spazio: contano più della stima automatica.</p>
+<p class="small"><b>Su Cardmarket</b> controlla che il filtro sia sulla lingua giusta, poi copia i prezzi delle prime 3 o 4 offerte. Sono prezzi richiesti: la vendita vera può essere un po' diversa.</p>
 <div id="o-lang"></div></div></section>
 <section class="band" style="padding-top:0"><div class="in stack"><h2>Quanto vale con ogni istituto</h2>
 <label style="max-width:160px">Voto<select id="s-gg">${opts(GRADES,S.gg||(S.mode==='graded'?S.grade:'10'))}</select></label>
@@ -400,6 +401,10 @@ ${row('Illustratore',c.illustrator)}${S.en!==c.name?row('Nome inglese',S.en):''}
 <p class="small">Descrivi sempre graffi, pieghe e bordi rovinati: evita contestazioni.</p>
 <div class="links"><button data-copy="a-title">Copia titolo</button><button data-copy="a-text">Copia descrizione</button><button data-copy="a-price">Copia prezzo</button><a class="btn" href="https://www.vinted.it/items/new" target="_blank" rel="noopener">Apri Vinted</a><button class="main" id="add">Aggiungi alle mie carte</button></div></div></section>`;
   calc()}
+/* Cardmarket: codici lingua del filtro offerte; minCondition 2 = Near Mint */
+const CML={Inglese:1,Francese:2,Tedesco:3,Spagnolo:4,Italiano:5,Giapponese:7};
+const cmUrl=(id,l,nm)=>`https://www.cardmarket.com/it/Pokemon/Products?idProduct=${encodeURIComponent(id)}${CML[l]?'&language='+CML[l]:''}${nm?'&minCondition=2':''}`;
+function cmPid(l){const c=l==='Giapponese'?S.ja:S.card;if(!c)return null;const v=c===S.card?vars(c)[S.vi]:vars(c).find(v=>cm(c,v))||vars(c)[0];return v.thirdParty?.cardmarket||v.pricing?.cardmarket?.idProduct||null}
 const LG=['Italiano','Inglese','Giapponese'];
 function lline(l){const o=rawEst(S,l),t=l==='Giapponese'&&!o?S.jaSt==='load'?'Cerco la carta…':'':o?.src||'';return`<b>${o?eur(o.val):'–'}</b>${t?`<span class="small ${o?.mix?'bad':''}">${esc(t)}</span>`:''}`}
 function langs(){const c=S.card,num=x=>x.localId+(x.set.cardCount?.official?'/'+x.set.cardCount.official:''),k=l=>gkey(c.id,vars(c)[S.vi].variantId,l);
@@ -408,7 +413,7 @@ function langs(){const c=S.card,num=x=>x.localId+(x.set.cardCount?.official?'/'+
   const ja=S.jaSt==='load'?'':S.jaC.length?`<p class="small">${S.ja?S.jaSt==='auto'?'Abbinata in automatico: controlla che il disegno sia lo stesso.':'Carta giapponese scelta da te.':'Scegli la carta con lo stesso disegno.'}</p><div class="cands">${S.jaC.map(cand).join('')}</div>`:'<p class="small">Non ho trovato la carta giapponese corrispondente: potrebbe non esistere o mancare nel catalogo.</p>';
   $('#o-lang').innerHTML=[...LG,...(LG.includes(S.lang)?[]:[S.lang])].map(l=>`<div class="inst"><div><h3>${esc(l)}</h3>${l===S.lang?'<span class="small">La tua copia</span>':''}</div><div class="iv" data-lv="${esc(l)}">${lline(l)}</div>${l==='Giapponese'?`<div class="full">${ja}</div>`:''}
 <label>Prezzi in ${esc(l.toLowerCase())}<input data-lp="${esc(l)}" inputmode="text" autocomplete="off" value="${esc((grad[k(l)]?.raw||[]).join(' ').replace(/\./g,','))}"></label>
-<div class="links"><a class="btn" target="_blank" rel="noopener" href="${esc('https://www.ebay.it/sch/i.html?_nkw='+encodeURIComponent(q[l]||`${S.en} ${num(c)}`)+'&LH_Sold=1&LH_Complete=1')}">eBay, venduti</a>${l===S.lang?'':`<button data-ul="${esc(l)}">Usa</button>`}</div></div>`).join('')}
+<div class="links"><a class="btn" target="_blank" rel="noopener" href="${esc('https://www.ebay.it/sch/i.html?_nkw='+encodeURIComponent(q[l]||`${S.en} ${num(c)}`)+'&LH_Sold=1&LH_Complete=1')}">eBay, venduti</a>${cmPid(l)?`<a class="btn" target="_blank" rel="noopener" href="${esc(cmUrl(cmPid(l),l,true))}">Cardmarket${CML[l]?` in ${esc(l.toLowerCase())}`:''}</a>`:''}${l===S.lang?'':`<button data-ul="${esc(l)}">Usa</button>`}</div></div>`).join('')}
 function syncRaw(l){let ch=0;const k=gkey(S.card.id,vars(S.card)[S.vi].variantId,l),o=rawEst(S,l);for(const x of inv)if(x.mode==='raw'&&x.status!=='Venduta'&&!x.pxy&&!x.comps?.length&&gkey(x.cid,x.vid,x.lang)===k){x.raw=o?.val??null;x.val=o?o.val*(opt.cond[x.cond]??100)/100:null;x.mix=!!o?.mix;x.vdate=o?Date.now():null;ch=1}if(ch)save('carte.inv',inv)}
 function setLang(l,txt){const k=gkey(S.card.id,vars(S.card)[S.vi].variantId,l),a=txt.split(/[\s;]+/).map(num).filter(n=>n>0),o=grad[k]||(grad[k]={});if(a.length)o.raw=a;else delete o.raw;if(!Object.keys(o).length)delete grad[k];
   save('carte.grad',grad);syncRaw(l);document.querySelector(`[data-lv="${l}"]`).innerHTML=lline(l);if(S.lang===l&&S.mode==='raw')calc(false)}
@@ -425,7 +430,7 @@ function setInst(g,txt){const v=$('#s-gg').value,k=skey(S),a=txt.split(/[\s;]+/)
   if(ch)save('carte.inv',inv);document.querySelector(`[data-iv="${g}"]`).innerHTML=iline(g);if(S.mode==='graded')calc(false)}
 function links(){const c=S.lang==='Giapponese'&&S.ja?{...S.card,localId:S.ja.localId,set:S.ja.set}:S.card,lt={Italiano:' ita',Giapponese:' japanese'}[S.lang]||'',g=S.mode==='graded'?` ${S.grader} ${S.grade}`:'',q=`${S.en} ${c.localId}${c.set.cardCount?.official?'/'+c.set.cardCount.official:''}${g}`,e=encodeURIComponent,jv=c===S.card?vars(c)[S.vi]:vars(S.ja).find(v=>cm(S.ja,v))||vars(S.ja)[0];
   const cmId=jv.thirdParty?.cardmarket||jv.pricing?.cardmarket?.idProduct;
-  return[['eBay, venduti','https://www.ebay.it/sch/i.html?_nkw='+e(q+lt)+'&LH_Sold=1&LH_Complete=1'],['Vinted','https://www.vinted.it/catalog?search_text='+e(`${c.name} ${c.localId}${g}`)],['Cardmarket',cmId?'https://www.cardmarket.com/it/Pokemon/Products?idProduct='+cmId:'https://www.cardmarket.com/it/Pokemon/Products/Search?searchString='+e(S.en)],['PriceCharting','https://www.pricecharting.com/search-products?type=prices&q='+e(`${S.en} ${c.localId} ${S.enSet}`)]]}
+  return[['eBay, venduti','https://www.ebay.it/sch/i.html?_nkw='+e(q+lt)+'&LH_Sold=1&LH_Complete=1'],['Vinted','https://www.vinted.it/catalog?search_text='+e(`${c.name} ${c.localId}${g}`)],['Cardmarket',cmId?cmUrl(cmId,S.lang,false):'https://www.cardmarket.com/it/Pokemon/Products/Search?searchString='+e(S.en)],['PriceCharting','https://www.pricecharting.com/search-products?type=prices&q='+e(`${S.en} ${c.localId} ${S.enSet}`)]]}
 function calc(ad=true){const r=evalu(S),c=S.card,gr=S.mode==='graded';S.r=r;
   document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===S.mode));
   $('#b-raw').hidden=gr;$('#b-graded').hidden=!gr;
