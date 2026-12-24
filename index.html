@@ -96,6 +96,7 @@ td button{min-height:44px;padding:4px 12px}
 .toast{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);background:#141b33;color:#fff;border:1px solid #fff5;padding:12px 18px;border-radius:12px;z-index:9;display:flex;gap:14px;align-items:center;max-width:92vw}
 .toast button{color:var(--sun);border-color:var(--sun);min-height:44px}
 @media(max-width:760px){.hero .in,.two{grid-template-columns:minmax(0,1fr)}.type .pic{max-width:230px;margin:auto}.fan{max-width:330px;margin:auto}}
+#toast button{flex:none}
 </style>
 </head>
 <body>
@@ -524,7 +525,11 @@ function csv(){const n=v=>v==null?'':v.toFixed(2).replace('.',','),q=v=>{let s=S
 async function restore(f){try{const j=JSON.parse(await f.text());if(j.app!=='carte-simone'||!Array.isArray(j.inv)||!j.inv.every(x=>x&&x.id&&x.name&&x.cid))throw 0;
   const old=inv,og=grad,oh={...hist},ng={...grad};for(const[k,o]of Object.entries(j.grad||{}))if(o&&typeof o==='object'){const c=Object.fromEntries(Object.entries(o).filter(([,a])=>Array.isArray(a)&&a.length&&a.every(n=>typeof n==='number'&&n>0)));if(Object.keys(c).length)ng[k]={...c,...grad[k]}}
   grad=ng;save('carte.grad',grad);for(const[k,v]of Object.entries(j.hist||{}))if(/^\d{4}-\d{2}-\d{2}$/.test(k)&&typeof v==='number'&&v>=0&&!(k in hist))hist[k]=v;
-  const ids=new Set(inv.map(x=>x.id)),neu=j.inv.filter(x=>!ids.has(x.id)),pd=new Map(j.inv.filter(x=>typeof x.paid==='number').map(x=>[x.id,x.paid]));let fix=0;inv=[...inv.map(x=>x.paid==null&&pd.has(x.id)?(fix++,{...x,paid:pd.get(x.id)}):x),...neu];save('carte.inv',inv);list();toast(`${neu.length} carte ripristinate${fix?`, "Pagata" aggiunto a ${fix}`:''}.`,'Annulla',()=>{inv=old;grad=og;hist=oh;save('carte.inv',inv);save('carte.grad',grad);list()})}catch{toast('Questo file non è una copia valida.')}}
+  /* carte gia' presenti: aggiunge "Pagata" se manca e il valore Pullaxy se nella copia e' piu' recente; le vendute non cambiano */
+  const ids=new Set(inv.map(x=>x.id)),neu=j.inv.filter(x=>!ids.has(x.id)),bk=new Map(j.inv.map(x=>[x.id,x]));let fix=0,upd=0;
+  const fresh=(x,b)=>b.pxy>0&&typeof b.pxy==='number'&&typeof b.vdate==='number'&&x.status!=='Venduta'&&['cid','vid','lang','mode'].every(k=>x[k]===b[k])&&(x.mode==='graded'?gk(x.grader,x.grade)===gk(b.grader,b.grade):x.cond===b.cond)&&(x.pxy>0?b.vdate>(x.vdate||0):x.val==null);
+  inv=[...inv.map(x=>{const b=bk.get(x.id);if(!b)return x;const y={...x};if(y.paid==null&&typeof b.paid==='number'){y.paid=b.paid;fix++}if(fresh(x,b)){if(x.pxy!==b.pxy)upd++;if(!x.pxy)y.auto={val:x.val,vdate:x.vdate};y.pxy=y.val=b.pxy;y.vdate=b.vdate}return y}),...neu];save('carte.inv',inv);list();
+  const msg=[neu.length&&`${neu.length} ${neu.length===1?'carta ripristinata':'carte ripristinate'}`,upd&&`${upd} ${upd===1?'valore aggiornato':'valori aggiornati'}`,fix&&`"Pagata" aggiunto a ${fix}`].filter(Boolean).join(', ');if(!msg)return toast('Nessuna novità: queste carte ci sono già.');toast(`${msg}.`,'Annulla',()=>{inv=old;grad=og;hist=oh;save('carte.inv',inv);save('carte.grad',grad);list()})}catch{toast('Questo file non è una copia valida.')}}
 
 /* ---------- andamento del valore: un punto al giorno ---------- */
 function track(){const o=inv.filter(x=>x.status!=='Venduta');if(!o.length&&!Object.keys(hist).length)return;
