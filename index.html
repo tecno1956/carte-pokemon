@@ -7,13 +7,19 @@
 <meta name="theme-color" content="#1d3b98">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='6' y='2' width='20' height='28' rx='3' fill='%231d3b98'/%3E%3Crect x='9' y='5' width='14' height='12' rx='1' fill='%23ffd02b'/%3E%3C/svg%3E">
 <link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Carte Pokémon">
+<meta name="format-detection" content="telephone=no">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1630);--ink:light-dark(#141b33,#eef1fb);--mute:light-dark(#4d5673,#b3bcd8);--line:light-dark(#cdd4e8,#33406c);--panel:light-dark(#eaf0ff,#18234a);--blue:#1d3b98;--link:light-dark(#1d3b98,#a9c0ff);--sun:#ffd02b;--good:light-dark(#0b6b3a,#6fdc9f);--bad:light-dark(#b3201f,#ff9c94);--field:light-dark(#fff,#0e1630)}
+:root{color-scheme:light dark;--bg:#fff;--ink:#141b33;--mute:#4d5673;--line:#cdd4e8;--panel:#eaf0ff;--blue:#1d3b98;--link:#1d3b98;--sun:#ffd02b;--good:#0b6b3a;--bad:#b3201f;--field:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1630;--ink:#eef1fb;--mute:#b3bcd8;--line:#33406c;--panel:#18234a;--link:#a9c0ff;--good:#6fdc9f;--bad:#ff9c94;--field:#0e1630}}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Lexend,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{margin:0;padding-bottom:env(safe-area-inset-bottom);background:var(--bg);color:var(--ink);font:16px/1.5 Lexend,system-ui,"Segoe UI",sans-serif;overflow-x:clip}
 img{max-width:100%}
 a{color:var(--link)}
 h1,h2,h3,p{margin:0}
@@ -23,6 +29,7 @@ h3{font-size:18px;font-weight:600}
 .band{padding:clamp(24px,4vw,48px) max(5vw,16px)}
 .in{max-width:1160px;margin:auto}
 header{background:var(--blue);color:#fff;padding:0 max(5vw,16px)}
+header::before{content:'';display:block;height:env(safe-area-inset-top)}
 nav{display:flex;gap:4px;max-width:1160px;margin:auto}
 nav button{background:none;border:0;color:#fff;min-height:54px;padding:0 14px;font:600 15px Lexend,"Segoe UI",sans-serif;border-bottom:4px solid transparent;border-radius:0}
 nav button[aria-current=page]{border-color:var(--sun)}
@@ -70,7 +77,7 @@ label>input,label>select,label>textarea{margin-top:5px;font-weight:400}
 .links{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
 th,td{text-align:left;padding:9px 10px 9px 0;border-bottom:1px solid var(--line);font-size:15px}
-.scroll{overflow-x:auto}.rng{display:flex;flex-wrap:wrap;gap:6px}.rng button{padding:0 11px;font-size:14px}.rng button[aria-pressed=true]{background:var(--sun);border-color:var(--sun);color:#141b33}.gr{position:relative}.home{padding-block:20px 8px}.hv0{font-size:16px;margin:0;font-weight:500;color:var(--mute)}.hv{font-size:36px;line-height:1.2;font-variant-numeric:tabular-nums}.home .stack>*+*{margin-top:12px}.gn{stroke-linecap:round}.gn .up{stroke:var(--good)}.gn .dn{stroke:var(--bad)}.gd.up{fill:var(--good)}.gd.dn{fill:var(--bad)}.mov .gn{animation:gl 1.1s ease-out both}.mov .ga{animation:gf .8s .5s both}@keyframes gl{from{clip-path:inset(-10px 100% -10px -10px)}to{clip-path:inset(-10px -10px -10px -10px)}}@keyframes gf{from{opacity:0}}.gr svg{display:block;max-width:100%;touch-action:pan-y}.gr text{fill:var(--mute);font-size:12px}.gl{stroke:var(--line);stroke-width:1}.gn{fill:none;stroke:var(--link);stroke-width:2;stroke-linejoin:round}.ga{fill:var(--link);opacity:.1}.gd{fill:var(--link);stroke:var(--bg);stroke-width:2}.gc line{stroke:var(--mute);stroke-width:1}.gt{position:absolute;pointer-events:none;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:14px;line-height:1.35;white-space:nowrap}
+.scroll{overflow-x:auto}.rng{display:flex;flex-wrap:wrap;gap:6px}.rng button{padding:0 11px;font-size:14px}.rng button[aria-pressed=true]{background:var(--sun);border-color:var(--sun);color:#141b33}.gr{position:relative}.home{padding-block:20px 8px}.hv0{font-size:16px;margin:0;font-weight:500;color:var(--mute)}.hv{font-size:36px;line-height:1.2;font-variant-numeric:tabular-nums}.home .stack>*+*{margin-top:12px}.gn{stroke-linecap:round}.gn .up{stroke:var(--good)}.gn .dn{stroke:var(--bad)}.gd.up{fill:var(--good)}.gd.dn{fill:var(--bad)}.gr svg{-webkit-tap-highlight-color:transparent}.mov .gn{animation:gl 1.1s ease-out both}.mov .ga{animation:gf .8s .5s both}@keyframes gl{from{clip-path:inset(-10px 100% -10px -10px)}to{clip-path:inset(-10px -10px -10px -10px)}}@keyframes gf{from{opacity:0}}.gr svg{display:block;max-width:100%;touch-action:pan-y}.gr text{fill:var(--mute);font-size:12px}.gl{stroke:var(--line);stroke-width:1}.gn{fill:none;stroke:var(--link);stroke-width:2;stroke-linejoin:round}.ga{fill:var(--link);opacity:.1}.gd{fill:var(--link);stroke:var(--bg);stroke-width:2}.gc line{stroke:var(--mute);stroke-width:1}.gt{position:absolute;pointer-events:none;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:14px;line-height:1.35;white-space:nowrap}
 td button{min-height:44px;padding:4px 12px}
 .stack>*+*{margin-top:18px}.inst{display:grid;grid-template-columns:minmax(110px,1fr) minmax(0,auto);gap:10px 16px;padding:16px 0;border-bottom:1px solid var(--line)}.inst>label,.inst>.links,.inst>p,.inst>.full{grid-column:1/-1;margin:0}.cands{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.cands button{flex-direction:column;padding:6px;font-size:13px;line-height:1.3;gap:4px;width:92px}.cands button[aria-pressed=true]{border:3px solid var(--sun)}.cands img{border-radius:4px;width:100%}.iv{text-align:right}.iv b{display:block;font-size:22px;font-variant-numeric:tabular-nums}@media(min-width:761px){#o-inst,#o-lang{max-width:720px}}summary{cursor:pointer;padding:11px 0;font-weight:600;color:var(--link)}
 .good{color:var(--good)}.bad{color:var(--bad)}
@@ -99,6 +106,10 @@ td button{min-height:44px;padding:4px 12px}
 <button data-tab="stat">Statistiche</button>
 <button data-tab="opz">Impostazioni</button>
 </nav></header>
+<section class="band" id="ios" hidden style="padding-block:20px"><div class="in panel stack"><h2>Prima metti l'app sulla schermata Home</h2>
+<ol style="margin:0;padding-left:22px"><li>In Safari premi il pulsante Condividi (il quadrato con la freccia in su).</li><li>Scegli "Aggiungi alla schermata Home".</li><li>Apri l'app dalla nuova icona e carica lì le tue carte.</li></ol>
+<p class="small">Su iPhone Safari può cancellare le carte se non apri l'app per qualche giorno. L'icona ha una memoria sua: se hai già caricato le carte qui, premi "Salva copia" in "Le mie carte" e poi "Ripristina copia" nell'app aperta dall'icona.</p>
+<p><button id="ios-ok">Ho capito</button></p></div></section>
 
 <main id="valuta">
 <section class="band home" id="hm" hidden><div class="in"><div id="hm-g" class="stack"></div></div></section>
@@ -502,7 +513,11 @@ async function refresh(quiet){const b=$('#refresh');if(b.disabled)return 0;const
 
   const man=inv.filter(x=>x.status!=='Venduta'&&(x.pxy||x.comps?.length)).length;
   toast(`${ok} aggiornate${ko?`, ${ko} non aggiornate`:''}${man?`, ${man} con prezzi a mano lasciate com'erano`:''}.`);return ok}
-function down(name,type,text){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+/* iPhone e iPad: il file si salva dal menu Condividi ("Salva su File") */
+const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||/Mac/.test(navigator.platform)&&navigator.maxTouchPoints>1,HOME=navigator.standalone===true||matchMedia('(display-mode:standalone)').matches;
+function down(name,type,text){const save=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)};
+  if(IOS)try{const f=new File([text],name,{type:type.split(';')[0]});if(navigator.canShare?.({files:[f]})){navigator.share({files:[f]}).catch(e=>{if(e.name!=='AbortError')save()});return}}catch{}
+  save()}
 const stamp=()=>{const d=new Date;return[d.getFullYear(),d.getMonth()+1,d.getDate()].map(n=>String(n).padStart(2,'0')).join('-')};
 function csv(){const n=v=>v==null?'':v.toFixed(2).replace('.',','),q=v=>{let s=String(v??'');if(/^[=+\-@]/.test(s))s="'"+s;return'"'+s.replace(/"/g,'""')+'"'};
   down(`carte-${stamp()}.csv`,'text/csv;charset=utf-8','\ufeff'+[['Carta','Espansione','Numero','Rarità','Versione','Lingua','Stato o voto','Certificato','Situazione','Valore','Data valore','Valore Pullaxy','Pagata','In vendita a','Venduta a','Venduta il'],...inv.map(x=>[x.name,x.set,x.no,x.rarity,x.vname,x.lang,x.mode==='graded'?x.grader+' '+x.grade:x.cond,x.cert,x.status,n(x.val),x.vdate?day(x.vdate):'',n(x.pxy),n(x.paid),n(x.price),n(x.sold),x.sdate?day(x.sdate):''])].map(r=>r.map(q).join(';')).join('\r\n'))}
@@ -535,7 +550,7 @@ function plot(box,home,anim){const D=864e5,now=dt(stamp()),all=Object.entries(hi
 <polygon points="${X(a[0].t)},${H-B} ${pts.join(' ')} ${X(last.t)},${H-B}" class="ga"/><g class="gn">${sg.map(z=>`<polyline points="${z.p.join(' ')}" class="${z.c}"/>`).join('')}</g>${a.length<=12?a.slice(0,-1).map(p=>`<circle cx="${X(p.t)}" cy="${Y(p.v)}" r="3" class="gd"/>`).join(''):''}<circle cx="${X(last.t)}" cy="${Y(last.v)}" r="5" class="gd ${sg.at(-1).c}"/>
 <text x="${L}" y="${H-6}">${dd(a[0].t)}</text><text x="${Wd-Rt}" y="${H-6}" text-anchor="end">${dd(last.t)}</text><g class="gc" visibility="hidden"><line y1="${T}" y2="${H-B}"/><circle r="5" class="gd"/></g></svg><div class="gt" hidden></div></div>
 ${home?'<p><button data-tab="stat">Vedi le statistiche</button></p>':`<p class="small">Un punto per ogni giorno in cui apri l'app. La linea cambia quando aggiorni i valori, aggiungi carte o le vendi. Verde: sale. Rosso: scende. Azzurro o blu: resta uguale.</p><details><summary>Vedi i valori in tabella</summary><div class="scroll"><table><thead><tr><th scope="col">Giorno</th><th scope="col">Valore</th></tr></thead><tbody>${[...a].reverse().map(p=>`<tr><td>${day(p.t)}</td><td>${eur(p.v)}</td></tr>`).join('')}</tbody></table></div></details>`}`;
-  box.innerHTML=h;box.classList.toggle('mov',!!anim&&!calm());ends();const sv=box.querySelector('svg'),g=sv.querySelector('.gc'),tp=box.querySelector('.gt');let i=a.length-1;
+  box.innerHTML=h;box.classList.toggle('mov',!!anim&&!calm());clearTimeout(box._m);box._m=setTimeout(()=>box.classList.remove('mov'),1500);ends();const sv=box.querySelector('svg'),g=sv.querySelector('.gc'),tp=box.querySelector('.gt');let i=a.length-1;
   const see=n=>{i=Math.max(0,Math.min(a.length-1,n));const p=a[i],x=X(p.t);g.setAttribute('visibility','visible');g.firstChild.setAttribute('x1',x);g.firstChild.setAttribute('x2',x);g.lastChild.setAttribute('cx',x);g.lastChild.setAttribute('cy',Y(p.v));tp.hidden=false;tp.innerHTML=`<b>${eur(p.v)}</b><br>${day(p.t)}`;tp.style.left=Math.max(0,Math.min(Wd-tp.offsetWidth,x-tp.offsetWidth/2))+'px';tp.style.top=(Y(p.v)>90?Y(p.v)-tp.offsetHeight-12:Y(p.v)+14)+'px'},off=()=>{g.setAttribute('visibility','hidden');tp.hidden=true};
   const mv=e=>{const x=e.clientX-sv.getBoundingClientRect().left;let b=0;a.forEach((p,n)=>{if(Math.abs(X(p.t)-x)<Math.abs(X(a[b].t)-x))b=n});see(b)};
   sv.onpointermove=mv;sv.onpointerdown=mv;sv.onpointerleave=e=>{if(e.pointerType==='mouse')off()};sv.onblur=off;sv.onkeydown=e=>{const s={ArrowLeft:-1,ArrowRight:1}[e.key];if(s){e.preventDefault();see(i+s)}}}
@@ -631,6 +646,8 @@ const LX=LEV.map(l=>{const k=l[6].lastIndexOf('-'),s=l[6].slice(0,k);return{id:l
 $('#ladder').innerHTML=LEV.map((l,i)=>`<section class="lev"><button data-lev="${i}" aria-label="Valuta l'esempio ${esc(l[7])}">${pic(LX[i])}</button><div><h2>${i+1}. ${l[0]}</h2>${steps(i+1)}<p>${l[1]}</p></div><div><span class="small">Prezzo tipico</span><b class="big">${eur(l[2])}</b><p class="small">Una su due costa tra ${eur(l[3])} e ${eur(l[4])}. ${l[5].toLocaleString('it-IT')} carte diverse.</p></div></section>`).join('');
 if('serviceWorker'in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 $('#fan').innerHTML=EX.map((c,i)=>`<button data-ex="${i}" aria-label="Prova con ${esc(c.name)}"><img alt="" src="${c.image}/low.webp"></button>`).join('');
+if(IOS){$('#restore').removeAttribute('accept');$('#ios').hidden=HOME||load('carte.ios',false);$('#ios-ok').onclick=()=>{save('carte.ios',true);$('#ios').hidden=true}}
+navigator.storage?.persist?.().catch(()=>{});
 track();trend(true);daily();
 }
 </script>
