@@ -298,6 +298,8 @@
     if (e.kind === 'vendite') return e.n < R.minSales ? 'meno di 3 vendite' : e.rel === 'bassa' ? 'vendite poco affidabili' : '';
     return e.shared ? 'il prezzo non separa due versioni della carta' : e.ref ? 'prezzo di carte in inglese, non della tua lingua' : e.odd ? 'valore instabile o poche vendite' : '';
   }
+  /* indice che non distingue la versione esatta della carta: si mostra, ma non è il valore della carta */
+  const unattributed = e => !!e && e.kind === 'indice' && !!e.shared;
   function advice(e, f, haggle, margin) {
     if (!e || e.kind === 'discordante' || !(e.val > 0)) return null;
     const h = (haggle || 0) / 100, low = e.val * (1 - h), real = e.kind === 'vendite' && e.n >= 5 && e.lo > 0;
@@ -316,5 +318,5 @@
     return o;
   }
 
-  return { R, median, wquantile, toEur, age, langOf, condOf, gradeOf, graderOf, variantOf, isLot, isFake, samePrint, numberOf, record, fromPokeInvest, dedupe, mismatch, outliers, weight, periods, reliability, fromIndex, estimate, totalCost, net, maxBuy, deal, nice, hold, advice, flow, CONDS };
+  return { R, median, wquantile, toEur, age, langOf, condOf, gradeOf, graderOf, variantOf, isLot, isFake, samePrint, numberOf, record, fromPokeInvest, dedupe, mismatch, outliers, weight, periods, reliability, fromIndex, estimate, totalCost, net, maxBuy, deal, nice, hold, unattributed, advice, flow, CONDS };
 });

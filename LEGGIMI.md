@@ -46,6 +46,7 @@ App in una pagina, senza server. Le carte restano nel telefono di chi la usa.
 15. **Quando mancano i consigli.** Dati insufficienti o discordanti, meno di 3 vendite, vendite poco affidabili, versione non confermata, indice che non separa due versioni, prezzo di un'altra lingua, valore instabile. Con il solo indice misto di Cardmarket i prezzi restano, con la scritta "solo indicativi".
 16. **Scelta dell'utente.** Si può usare una fonte, dopo aver spuntato "Ho controllato le singole vendite", o scrivere un valore. È indicato come scelta personale e non cambia con gli aggiornamenti.
 17. **Collezione.** Una valutazione bloccata non tocca il valore salvato: la carta è segnata "Da rivalutare". Se non aveva un valore resta fuori dal totale.
+18. **Indice non attribuibile alla versione.** Se l'indice è lo stesso per due versioni della carta (es. Charizard Base Set prima edizione) la cifra è solo un riferimento: non entra nel totale, non sostituisce un valore affidabile e la carta resta "Da rivalutare" finché l'utente non conferma un valore. Un valore salvato che veniva proprio da quell'indice viene tolto.
 
 **Consigli.** Per vendere in fretta: valore meno lo spazio per trattare, o la parte bassa delle vendite vere se è minore. Prezzo da mettere: valore più lo spazio per trattare. Massimo per comprarla: incasso netto della piattaforma, meno il guadagno voluto, la spedizione, la protezione acquisti e l'eventuale gradazione.
 
@@ -69,7 +70,7 @@ node --test
 
 1. Lanciare le prove.
 2. Caricare `index.html`, `motore.js`, `sw.js`, `LEGGIMI.md` e la cartella `test` nel repository. `index.html` e `motore.js` vanno caricati insieme.
-3. Se cambia `motore.js`, aumentare il numero in `motore.js?v=3` in `index.html` e `sw.js`, e `carte-v4` in `sw.js`.
+3. Se cambia `motore.js`, aumentare il numero in `motore.js?v=4` in `index.html` e `sw.js`, e `carte-v5` in `sw.js`.
 4. Aprire l'app due volte sul telefono: la seconda usa la versione nuova.
 
 **Tornare indietro.** Ricaricare i file della versione precedente dalla storia del repository, con un numero nuovo in `?v=` e in `carte-v…`. Le carte salvate restano leggibili: provato il 24/12/2026 verso le due versioni precedenti.
