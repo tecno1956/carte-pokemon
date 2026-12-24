@@ -72,14 +72,16 @@ table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
 th,td{text-align:left;padding:9px 10px 9px 0;border-bottom:1px solid var(--line);font-size:15px}
 .scroll{overflow-x:auto}
 td button{min-height:44px;padding:4px 12px}
-.stack>*+*{margin-top:18px}
+.stack>*+*{margin-top:18px}summary{cursor:pointer;padding:11px 0;font-weight:600;color:var(--link)}
 .good{color:var(--good)}.bad{color:var(--bad)}
 .lev{display:grid;grid-template-columns:104px minmax(0,1fr) minmax(170px,240px);gap:8px 22px;padding:20px 0;border-bottom:1px solid var(--line);align-items:center}
 .lev>button{padding:0;border:0;min-height:0}.lev .thumb{margin:0}
 .lev b.big{font-size:26px;display:block;line-height:1.2}
 .steps{display:flex;gap:4px;margin:8px 0}.steps i{height:10px;flex:1;border-radius:3px;background:var(--line)}.steps i.on{background:var(--sun)}
 .type .steps i{background:#0003}.type .steps i.on{background:#141b33}.type .steps{max-width:320px}
-@media(max-width:760px){.lev{grid-template-columns:84px minmax(0,1fr);align-items:start}.lev>:nth-child(3){grid-column:2}nav{gap:0;justify-content:space-between}nav button{padding:0 3px;font-size:14px;white-space:nowrap}}
+@media(max-width:760px){.lev{grid-template-columns:84px minmax(0,1fr);align-items:start}.lev>:nth-child(3){grid-column:2}nav{gap:0;justify-content:space-between}nav button{padding:0 3px;font-size:14px;line-height:1.15}}
+@media(max-width:400px){header{padding:0 6px}nav{gap:5px}nav button{padding:0 2px;font-size:13px}}
+#stat td:not(:first-child),#stat th:not(:first-child){text-align:right;padding-right:0;padding-left:10px}#stat h2:not(:first-child){margin-top:36px}#stat td{white-space:nowrap}#stat td:first-child{white-space:normal}
 .verdict{font-size:22px;font-weight:800}
 .item{display:grid;grid-template-columns:84px minmax(0,1fr);gap:16px;padding:18px 0;border-bottom:1px solid var(--line)}
 .item .thumb{margin:0;font-size:13px}
@@ -94,6 +96,7 @@ td button{min-height:44px;padding:4px 12px}
 <button data-tab="valuta" aria-current="page">Valuta</button>
 <button data-tab="rare">Rarità</button>
 <button data-tab="carte">Le mie carte</button>
+<button data-tab="stat">Statistiche</button>
 <button data-tab="opz">Impostazioni</button>
 </nav></header>
 
@@ -135,6 +138,14 @@ td button{min-height:44px;padding:4px 12px}
 <label>Ordina per<select id="inv-o"><option value="">Ultime aggiunte</option><option value="tier">Dalla più rara</option><option value="val">Dalla più preziosa</option></select></label></div>
 <div class="links"><button id="refresh">Aggiorna i valori</button><button id="csv">Esporta per Excel</button><button id="backup">Salva copia</button><label class="btn" for="restore">Ripristina copia</label><input id="restore" type="file" accept=".json,application/json" hidden></div>
 <div id="inv"></div>
+</div></main>
+
+<main id="stat" class="band" hidden><div class="in stack">
+<h1>Statistiche</h1>
+<div id="st-c" class="stack"></div>
+<h2>Vendite</h2>
+<label style="max-width:260px">Periodo delle vendite<select id="st-p"><option value="">Da sempre</option><option value="y">Quest'anno</option><option value="m">Questo mese</option></select></label>
+<div id="st-o" class="stack"></div>
 </div></main>
 
 <main id="opz" class="band" hidden><div class="in stack" style="max-width:720px">
@@ -382,7 +393,10 @@ function add(){const c=S.card,v=vars(c)[S.vi],au=S.pxy?evalu({...S,pxy:null}):nu
 function totals(){const own=inv.filter(x=>x.status!=='Venduta'),so=inv.filter(x=>x.status==='Venduta'&&x.sold!=null),sum=(a,k)=>a.reduce((t,x)=>t+(x[k]||0),0),known=so.filter(x=>x.paid!=null);
   const miss=so.length-known.length,nv=own.filter(x=>x.val==null).length;
   $('#totals').innerHTML=[[own.length,'Carte che hai'],[eur(sum(own,'val')),'Valore stimato'+(nv?` (${nv} senza stima escluse)`:'')],[eur(sum(own.filter(x=>x.status==='In vendita'),'price')),'Prezzo totale in vendita'],[eur(sum(own,'paid')),'Speso per queste'],[eur(sum(so,'sold')),'Incassato'],[eur(sum(known,'sold')-sum(known,'paid')),'Guadagno sulle vendute'+(miss?` (${miss} senza costo escluse)`:'')]].map(([a,b])=>`<div><b>${a}</b><span>${b}</span></div>`).join('')}
-function hint(x){if(x.status!=='In vendita'||!x.price)return'';
+/* stessa regola per annunci e vendite: almeno 1 € e il 20% sotto il valore */
+const under=(x,p)=>x.val>=2&&p>0&&x.val-p>=1&&x.val-p>=x.val*.2?x.val-p:0;
+function hint(x){if(x.status==='Venduta'){const u=under(x,x.sold);return u?`<p class="bad"><b>Venduta a poco:</b> ${eur(u)} sotto il valore.</p>`:''}
+  if(x.status!=='In vendita'||!x.price)return'';
   if(x.val==null)return x.mode==='graded'&&x.raw&&x.price<x.raw?`<p class="bad"><b>Controlla il prezzo:</b> chiedi meno di quanto vale senza gradazione.</p>`:'';
   const d=x.price-x.val;if(x.val<2||Math.abs(d)<1||Math.abs(d)<x.val*.2)return'';
   return d<0?`<p class="bad"><b>Prezzo basso:</b> potresti chiedere circa ${eur(nice(x.val*(1+opt.hag/100)))}.</p>`:`<p><b>Prezzo alto:</b> ${eur(d)} sopra il valore stimato.</p>`}
@@ -391,7 +405,7 @@ function list(){totals();const q=norm($('#inv-q').value),f=$('#inv-f').value,a=i
   const val=(x,k)=>x[k]==null?'':esc(String(x[k]).replace('.',','));
   $('#inv').innerHTML=a.length?a.map(x=>`<article class="item" data-id="${esc(x.id)}"><div>${pic(x)}</div><div><h3>${esc(x.name)}</h3>${x.lot?'<p class="small">Lotto o set: il valore non si calcola in automatico.</p>':`<p class="small">${esc(x.set)}, n. ${esc(x.no)}, ${esc(x.vname)}, ${esc(x.lang)}, ${x.mode==='graded'?esc(x.grader+' '+x.grade):esc(CONDS.find(c=>c[0]===x.cond)?.[1])}</p>
 <p>${lv(x)?`${LEV[lv(x)-1][0]}, livello ${lv(x)} di 9`:'Fuori classifica'}</p>`}<div data-val>${vline(x)}</div>
-<div class="fields">${x.lot?'':`<label>Valore Pullaxy €<input data-k="pxy" inputmode="decimal" autocomplete="off" value="${val(x,'pxy')}"></label>`}<label>Situazione<select data-k="status">${opts(['In casa','In vendita','Venduta'],x.status)}</select></label><label>Pagata €<input data-k="paid" inputmode="decimal" value="${val(x,'paid')}"></label><label>In vendita a €<input data-k="price" inputmode="decimal" value="${val(x,'price')}"></label><label>Venduta a €<input data-k="sold" inputmode="decimal" value="${val(x,'sold')}"></label></div>
+<div class="fields">${x.lot?'':`<label>Valore Pullaxy €<input data-k="pxy" inputmode="decimal" autocomplete="off" value="${val(x,'pxy')}"></label>`}<label>Situazione<select data-k="status">${opts(['In casa','In vendita','Venduta'],x.status)}</select></label><label>Pagata €<input data-k="paid" inputmode="decimal" value="${val(x,'paid')}"></label><label>In vendita a €<input data-k="price" inputmode="decimal" value="${val(x,'price')}"></label><label>Venduta a €<input data-k="sold" inputmode="decimal" value="${val(x,'sold')}"></label><label data-sd${x.status==='Venduta'?'':' hidden'}>Venduta il<input data-k="sdate" type="date" max="${stamp()}" value="${esc(x.sdate||'')}"></label></div>
 <div class="links">${/^https:\/\/www\.vinted\.it\/items\/\d+$/.test(x.url||'')?`<a class="btn" target="_blank" rel="noopener" href="${x.url}">Vedi annuncio</a>`:''}<button data-del>Elimina</button></div></div></article>`).join(''):`<div class="panel"><h3>${inv.length?'Nessuna carta con questi filtri':'Non hai ancora aggiunto carte'}</h3>${inv.length?'':'<p style="margin:6px 0 14px">Valuta una carta e premi "Aggiungi alle mie carte".</p><button class="main" data-tab="valuta">Valuta una carta</button>'}</div>`}
 async function refresh(){const b=$('#refresh'),a=inv.filter(x=>x.status!=='Venduta'&&!x.pxy&&!x.comps?.length&&!x.lot);b.disabled=true;let ok=0,ko=0;
   for(const x of a){b.textContent=`Aggiorno ${ok+ko+1} di ${a.length}…`;
@@ -405,13 +419,58 @@ async function refresh(){const b=$('#refresh'),a=inv.filter(x=>x.status!=='Vendu
 function down(name,type,text){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
 const stamp=()=>{const d=new Date;return[d.getFullYear(),d.getMonth()+1,d.getDate()].map(n=>String(n).padStart(2,'0')).join('-')};
 function csv(){const n=v=>v==null?'':v.toFixed(2).replace('.',','),q=v=>{let s=String(v??'');if(/^[=+\-@]/.test(s))s="'"+s;return'"'+s.replace(/"/g,'""')+'"'};
-  down(`carte-${stamp()}.csv`,'text/csv;charset=utf-8','\ufeff'+[['Carta','Espansione','Numero','Rarità','Versione','Lingua','Stato o voto','Certificato','Situazione','Valore','Data valore','Valore Pullaxy','Pagata','In vendita a','Venduta a'],...inv.map(x=>[x.name,x.set,x.no,x.rarity,x.vname,x.lang,x.mode==='graded'?x.grader+' '+x.grade:x.cond,x.cert,x.status,n(x.val),x.vdate?day(x.vdate):'',n(x.pxy),n(x.paid),n(x.price),n(x.sold)])].map(r=>r.map(q).join(';')).join('\r\n'))}
+  down(`carte-${stamp()}.csv`,'text/csv;charset=utf-8','\ufeff'+[['Carta','Espansione','Numero','Rarità','Versione','Lingua','Stato o voto','Certificato','Situazione','Valore','Data valore','Valore Pullaxy','Pagata','In vendita a','Venduta a','Venduta il'],...inv.map(x=>[x.name,x.set,x.no,x.rarity,x.vname,x.lang,x.mode==='graded'?x.grader+' '+x.grade:x.cond,x.cert,x.status,n(x.val),x.vdate?day(x.vdate):'',n(x.pxy),n(x.paid),n(x.price),n(x.sold),x.sdate?day(x.sdate):''])].map(r=>r.map(q).join(';')).join('\r\n'))}
 async function restore(f){try{const j=JSON.parse(await f.text());if(j.app!=='carte-simone'||!Array.isArray(j.inv)||!j.inv.every(x=>x&&x.id&&x.name&&x.cid))throw 0;
   const old=inv,ids=new Set(inv.map(x=>x.id)),neu=j.inv.filter(x=>!ids.has(x.id));inv=[...inv,...neu];save('carte.inv',inv);list();toast(`${neu.length} carte ripristinate.`,'Annulla',()=>{inv=old;save('carte.inv',inv);list()})}catch{toast('Questo file non è una copia valida.')}}
 
+/* ---------- statistiche ---------- */
+function stats(){const per=$('#st-p').value,now=stamp(),pre=per==='y'?now.slice(0,4):per==='m'?now.slice(0,7):'';
+  const all=inv.filter(x=>x.status==='Venduta'),okd=x=>/^\d{4}-\d{2}/.test(x.sdate||''),inP=all.filter(x=>!pre||okd(x)&&x.sdate.startsWith(pre)),so=inP.filter(x=>x.sold!=null);
+  const sum=(a,f)=>a.reduce((t,x)=>t+f(x),0),kn=so.filter(x=>x.paid!=null),gain=x=>x.sold-x.paid,G=sum(kn,gain),P=sum(kn,x=>x.paid);
+  const wv=so.filter(x=>x.val!=null),bad=wv.map(x=>({x,d:under(x,x.sold)})).filter(o=>o.d).sort((a,b)=>b.d-a.d),lost=kn.filter(x=>gain(x)<0);
+  const risk=inv.filter(x=>x.status==='In vendita').map(x=>({x,d:under(x,x.price)})).filter(o=>o.d).sort((a,b)=>b.d-a.d);
+  const nm=x=>`${esc(x.name)}${x.no?` ${esc(x.no)}`:''}${x.mode==='graded'?`, ${esc(x.grader+' '+x.grade)}`:''}`,one=(n,a,b)=>`${n} ${n===1?a:b}`;
+  const box=a=>`<div class="nums panel">${a.map(([v,t,c])=>`<div><b${c?` class="${c}"`:''}>${v}</b><span>${t}</span></div>`).join('')}</div>`;
+  const tab=(h,rows)=>`<div class="scroll"><table><thead><tr>${h.map(x=>`<th scope="col">${x}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  const grp=(key,names)=>{const m=new Map;for(const x of so){const k=key(x);m.has(k)||m.set(k,[]);m.get(k).push(x)}
+    return[...m].sort((a,b)=>names?names.indexOf(a[0])-names.indexOf(b[0]):a[0]<b[0]?1:-1).map(([k,a])=>{const q=a.filter(x=>x.paid!=null);return[k,a.length,eur(sum(a,x=>x.sold)),q.length?eur(sum(q,gain))+(q.length<a.length?' *':''):'–']})};
+  const mon=k=>{if(k==='')return'Senza data';const d=new Date(k+'-01T12:00');return isNaN(d)?k:d.toLocaleDateString('it-IT',{month:'long',year:'numeric'})};
+  coll(sum,nm,one,box,tab);
+  const H=['Vendute','Incasso','Guadagno'];let h='';
+  if(!so.length)h+=`<div class="panel stack"><h3>${all.length?'Nessuna vendita con prezzo in questo periodo':'Non ci sono ancora vendite'}</h3><p>In "Le mie carte", quando vendi una carta, scrivi il prezzo in "Venduta a". Scrivi anche "Pagata", così l'app calcola il guadagno.</p><p><button data-tab="carte">Vai alle mie carte</button></p></div>`;
+  else{h+=box([[so.length,'Carte vendute'],[eur(sum(so,x=>x.sold)),'Incassato'],[kn.length?eur(P):'–','Pagate'],[kn.length?eur(G):'–','Guadagno',kn.length?G<0?'bad':'good':''],[kn.length?eur(G/kn.length):'–','Guadagno medio per carta'],[P>0?Math.round(G/P*100)+'%':'–','Guadagno sulla spesa']]);
+    const no=so.length-kn.length;if(no)h+=`<p class="small">Per ${one(no,'vendita','vendite')} manca "Pagata": pagate e guadagno ${no===1?'la':'le'} escludono.</p>`;
+    h+=`<section class="stack"><h2>Guadagno mancato</h2>${wv.length?box([[eur(sum(bad,o=>o.d)),'Perso vendendo a poco',bad.length?'bad':''],[`${bad.length} su ${wv.length}`,'Vendute sotto il valore'],[kn.length?eur(sum(lost,x=>x.paid-x.sold)):'–',`Perso su ${one(lost.length,'carta venduta','carte vendute')} a meno di quanto pagata`,lost.length?'bad':'']]):'<p>Nessuna carta venduta ha un valore di riferimento. Scrivi il valore Pullaxy nella carta per scoprire se il prezzo era giusto.</p>'}
+${bad.length?tab(['Carta','Valore','Venduta','Mancato'],bad.slice(0,10).map(({x,d})=>[nm(x),eur(x.val),eur(x.sold),eur(d)])):''}
+<p class="small">Una vendita conta come "a poco" se è almeno 1 € e il 20% sotto il valore. Il valore è quello salvato nella carta quando l'hai segnata come venduta: per vendite vecchie può essere diverso da allora.${so.length>wv.length?` ${one(so.length-wv.length,'vendita senza valore esclusa','vendite senza valore escluse')}.`:''}</p></section>`;
+    h+=`<section class="stack"><h2>Mese per mese</h2>${tab(['Mese',...H],grp(x=>okd(x)?x.sdate.slice(0,7):'').map(([k,...a])=>[mon(k),...a]))}</section>`;
+    const T=['Non gradate','Gradate','Lotti'];h+=`<section class="stack"><h2>Cosa rende di più</h2>${tab(['Tipo',...H],grp(x=>x.lot?T[2]:x.mode==='graded'?T[1]:T[0],T))}`;
+    const L=[...LEV.map(l=>l[0]),'Fuori classifica'],sg=grp(x=>L[(x.tier??tier(x.rarity)??10)-1]||L[9],L);h+=tab(['Rarità',...H],sg);
+    if(no)h+='<p class="small">* Guadagno calcolato solo sulle carte con "Pagata".</p>';h+='</section>';
+    const top=[...kn].filter(x=>gain(x)>0).sort((a,b)=>gain(b)-gain(a)).slice(0,5);if(top.length)h+=`<section class="stack"><h2>Le vendite migliori</h2>${tab(['Carta','Pagata','Venduta','Guadagno'],top.map(x=>[nm(x),eur(x.paid),eur(x.sold),eur(gain(x))]))}</section>`}
+  const np=inP.length-so.length,nd=pre?all.filter(x=>!okd(x)).length:0;
+  if(np)h+=`<p class="small">${one(np,'carta venduta','carte vendute')} senza prezzo di vendita, non ${np===1?'contata':'contate'}.</p>`;
+  if(nd)h+=`<p class="small">${one(nd,'vendita senza data','vendite senza data')}, ${nd===1?'visibile':'visibili'} solo in "Da sempre".</p>`;
+  h+=`<section class="stack"><h2>Da correggere adesso</h2>${risk.length?`<p>${one(risk.length,'carta in vendita costa','carte in vendita costano')} meno del valore stimato. Se le vendi così rinunci a circa <b class="bad">${eur(sum(risk,o=>o.d))}</b>.</p>${tab(['Carta','Valore','In vendita a','Differenza'],risk.map(({x,d})=>[nm(x),eur(x.val),eur(x.price),eur(d)]))}<p class="small">Prima di alzare il prezzo controlla lo stato della carta: se è rovinata, il prezzo basso può essere giusto.</p>`:'<p>Nessuna carta in vendita risulta sotto il valore stimato.</p>'}</section>`;
+  $('#st-o').innerHTML=h}
+
+/* carte possedute: tutto quello che non e' venduto, in casa o in vendita */
+function coll(sum,nm,one,box,tab){const own=inv.filter(x=>x.status!=='Venduta');let h='<h2>Valore della collezione</h2>';
+  if(!own.length){$('#st-c').innerHTML=h+'<p>Aggiungi le carte che possiedi per vedere quanto valgono in tutto.</p>';return}
+  const v=own.filter(x=>x.val!=null),V=a=>sum(a,x=>x.val||0),both=v.filter(x=>x.paid!=null),d=V(both)-sum(both,x=>x.paid),lots=own.filter(x=>x.lot),nv=own.filter(x=>x.val==null&&!x.lot),raw=nv.filter(x=>x.raw),on=own.filter(x=>x.status==='In vendita');
+  h+=box([[eur(V(own)),'Valore complessivo'],[own.length,'Carte e lotti che hai'],[eur(V(own.filter(x=>x.status==='In casa'))),'Valore in casa'],[eur(V(on)),'Valore in vendita'],[both.length?eur(d):'–','Differenza con quanto pagate',both.length?d<0?'bad':'good':'']]);
+  const n=[];if(nv.length)n.push(`${one(nv.length,'carta senza valore esclusa','carte senza valore escluse')}${raw.length?` (senza gradazione varrebbero circa ${eur(sum(raw,x=>x.raw))})`:''}: scrivi il valore Pullaxy per contarle.`);
+  if(lots.length)n.push(`${one(lots.length,'lotto escluso','lotti esclusi')} dal valore.`);if(both.length&&both.length<v.length)n.push(`La differenza conta solo ${one(both.length,'carta','carte')} con "Pagata".`);
+  if(n.length)h+=`<p class="small">${n.join(' ')}</p>`;
+  const grp=f=>{const m=new Map;for(const x of own.filter(x=>!x.lot)){const k=f(x);m.has(k)||m.set(k,[]);m.get(k).push(x)}return[...m].sort((a,b)=>V(b[1])-V(a[1])).map(([k,a])=>{const q=a.filter(x=>x.val!=null).length;return[esc(k),a.length,q?eur(V(a))+(q<a.length?' *':''):'–']})};
+  const S1=grp(x=>x.set||'Senza espansione'),HD=n=>[n,'Carte','Valore'],st=nv.length?'<p class="small">* Alcune carte non hanno ancora un valore.</p>':'';
+  if(S1.length)h+=`<h3>Per espansione</h3>${tab(HD('Espansione'),S1.slice(0,8))}${S1.length>8?`<details><summary>Vedi le altre ${S1.length-8}</summary>${tab(HD('Espansione'),S1.slice(8))}</details>`:''}<h3>Per tipo</h3>${tab(HD('Tipo'),grp(x=>x.mode==='graded'?'Gradate':'Non gradate'))}${st}`;
+  const top=[...v].sort((a,b)=>b.val-a.val).slice(0,5);if(top.length)h+=`<h3>Le più preziose</h3>${tab(['Carta','Valore'],top.map(x=>[nm(x),eur(x.val)]))}`;
+  $('#st-c').innerHTML=h}
+
 /* ---------- impostazioni e navigazione ---------- */
-function tab(t){for(const id of['valuta','rare','carte','opz'])$('#'+id).hidden=id!==t;document.querySelectorAll('nav button').forEach(b=>b.dataset.tab===t?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
-  if(t==='carte')list();if(t==='opz'){$('#o-key').value=opt.key;for(const k of['fix','pct','ship','margin','hag'])$('#o-'+k).value=String(opt[k]).replace('.',',');$('#o-cond').innerHTML=CONDS.map(c=>`<label>${c[1]}, %<input data-c="${c[0]}" inputmode="decimal" value="${esc(opt.cond[c[0]])}"></label>`).join('')}
+function tab(t){for(const id of['valuta','rare','carte','stat','opz'])$('#'+id).hidden=id!==t;document.querySelectorAll('nav button').forEach(b=>b.dataset.tab===t?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
+  if(t==='carte')list();if(t==='stat')stats();if(t==='opz'){$('#o-key').value=opt.key;for(const k of['fix','pct','ship','margin','hag'])$('#o-'+k).value=String(opt[k]).replace('.',',');$('#o-cond').innerHTML=CONDS.map(c=>`<label>${c[1]}, %<input data-c="${c[0]}" inputmode="decimal" value="${esc(opt.cond[c[0]])}"></label>`).join('')}
   scrollTo(0,0)}
 $('#o-save').onclick=()=>{const o={...opt,key:$('#o-key').value.trim(),cond:{...opt.cond}};for(const k of['fix','pct','ship','margin','hag'])o[k]=num($('#o-'+k).value)??DEF[k];o.margin=Math.min(o.margin,95);o.hag=Math.min(o.hag,95);
   document.querySelectorAll('[data-c]').forEach(i=>o.cond[i.dataset.c]=num(i.value)??DEF.cond[i.dataset.c]);opt=o;if(save('carte.opt',opt))toast('Impostazioni salvate.');
@@ -433,9 +492,10 @@ document.addEventListener('input',e=>{const t=e.target,v=t.value;
   else if(t.id==='s-ask'){S.ask=num(v);buy()}
   else if(t.id==='s-ship'){S.ship=num(v)??0;calc(false)}});
 document.addEventListener('change',e=>{const t=e.target,v=t.value;
-  if(t.id==='inv-f'||t.id==='inv-o')list();
+  if(t.id==='inv-f'||t.id==='inv-o')list();else if(t.id==='st-p')stats();
   else if(t.type==='file'){const f=t.files[0];t.value='';if(f)t.id==='restore'?restore(f):photo(f)}
-  else if(t.dataset.k){const x=inv.find(x=>x.id===t.closest('.item').dataset.id),k=t.dataset.k,it=t.closest('.item');if(k==='pxy')setPxy(x,num(v));else x[k]=k==='status'?v:num(v);if(k==='sold'&&x.sold!=null){x.status='Venduta';t.closest('.item').querySelector('[data-k=status]').value='Venduta'}it.querySelector('[data-val]').innerHTML=vline(x);save('carte.inv',inv);totals()}
+  else if(t.dataset.k){const x=inv.find(x=>x.id===t.closest('.item').dataset.id),k=t.dataset.k,it=t.closest('.item');if(k==='pxy')setPxy(x,num(v));else x[k]=k==='status'?v:k==='sdate'?v||null:num(v);if(k==='sold'&&x.sold!=null){x.status='Venduta';t.closest('.item').querySelector('[data-k=status]').value='Venduta'}if(k==='status'||k==='sold'){const so=x.status==='Venduta',sd=it.querySelector('[data-sd]');if(!so)x.sdate=null;else if(!x.sdate)x.sdate=stamp();sd.hidden=!so;sd.querySelector('input').value=x.sdate||''}
+    it.querySelector('[data-val]').innerHTML=vline(x);save('carte.inv',inv);totals()}
   else if(t.id==='s-vi'){noPxy();S.vi=+v;S.pi=null;S.piId=null;S.mode==='graded'?loadPi():calc()}
   else if(t.id==='s-print'){if(v)loadPi(v)}
   else if(t.id==='s-lang'||t.id==='s-cond'||t.id==='s-grader'){if(t.id!=='s-cond')noPxy();S[t.id.slice(2)]=v;calc()}});
