@@ -155,3 +155,41 @@ test('segnale "anomalo" della fonte: vale per le gradate, le non gradate le giud
   assert.equal(M.outliers([PI({ outlier: true })]).keep.length, 1); assert.equal(M.outliers([PI({ outlier: true, grader: 'PSA', grade: '10' })]).keep.length, 0);
 });
 test('commissione non inserita: nessuna trattenuta inventata', () => { assert.equal(M.net(100, {}), 100); assert.equal(M.net(100, { sellPct: 5, pack: 1 }), 94); });
+
+/* ---------- dati discordanti ---------- */
+const run = (prices, index, o = {}) => M.estimate({ target: T(EN), records: prices.map((p, i) => sale(p, 2 + i, { lang: 'Inglese' })), index: index && { src: 'Indice', ...index }, now: NOW, ...o });
+const around = v => [v * .97, v * .99, v, v * 1.01, v * 1.03];
+test('341 contro 2.455: discordanti, nessun prezzo e nessun consiglio', () => {
+  for (const [a, b] of [[341, 2455], [2455, 341]]) {
+    const r = run(around(a), { val: b, mixed: true, shared: true }); assert.equal(r.kind, 'discordante'); assert.equal(r.val, null); assert.equal(M.advice(r, {}, 10, 25), null); assert.equal(M.hold(r), 'dati discordanti');
+    near(r.split.sales.val, a, a * .005); assert.equal(r.split.sales.n, 5); assert.equal(r.split.index.val, b); assert.equal(r.split.index.n, 0); assert.equal(r.split.dates.length, 5); assert.ok(r.split.sales.why.length && r.split.index.why.length);
+  }
+});
+test('886 contro 743: nessun blocco, contano gli altri fattori', () => {
+  const r = run([747, 860, 912, 1100], { val: 743 }); assert.equal(r.kind, 'vendite'); assert.equal(r.split, null); assert.notEqual(r.rel, 'buona'); assert.equal(M.hold(r), ''); assert.ok(M.advice(r, {}, 10, 25));
+  assert.equal(M.hold(run([886], { val: 743 })), 'meno di 3 vendite');
+});
+test('fonti coerenti e campione sufficiente: tutto come prima', () => { const r = run(around(280), { val: 283 }); assert.equal(r.kind, 'vendite'); assert.equal(r.rel, 'buona'); assert.equal(M.hold(r), ''); assert.equal(M.advice(r, {}, 10, 25).list, 308); });
+test('soglia: 2 a 1 compreso, modificabile, centesimi esclusi', () => {
+  const s = [100, 100, 100, 100, 100]; assert.equal(run(s, { val: 199 }).kind, 'vendite'); assert.equal(run(s, { val: 200 }).kind, 'discordante'); assert.equal(run(s, { val: 50 }).kind, 'discordante');
+  assert.equal(run(s, { val: 250 }, { maxRatio: 3 }).kind, 'vendite'); assert.equal(run(s, { val: 160 }, { maxRatio: 1.5 }).kind, 'discordante'); assert.equal(run([.5, .5, .5], { val: .09 }).kind, 'vendite'); assert.equal(run(s, { val: 200 }, { maxRatio: 0 }).kind, 'discordante');
+});
+test('fonti non confrontabili: niente blocco, motivo indicato', () => {
+  const r = run(around(100), { val: 900, ref: true }); assert.equal(r.kind, 'vendite'); assert.match(r.notCompared, /inglese/); assert.equal(run(around(100), { val: 900, no: 'x' }).notCompared, 'x');
+  const pi = [100, 101, 99].map(p => PI({ price_usd: p })); assert.equal(M.estimate({ target: T(EN), records: pi, index: { val: 900, family: 'PokeInvest', src: 'i' }, now: NOW }).kind, 'vendite');
+  /* vendite in un'altra lingua non creano un contrasto */
+  assert.equal(M.estimate({ target: T(), records: pi, index: { val: 900, mixed: true, src: 'i' }, now: NOW }).kind, 'indice');
+});
+test('fonte assente: senza indice o senza vendite', () => {
+  assert.equal(run(around(100), null).kind, 'vendite'); assert.equal(M.hold(run([], null)), 'dati insufficienti'); assert.equal(M.hold(run([], { val: 100 })), ''); assert.equal(M.hold(run([100, 101], null)), 'meno di 3 vendite');
+  assert.match(M.hold(run([], { val: 100, shared: true })), /due versioni/); assert.match(M.hold(run([], { val: 100, ref: true })), /inglese/); assert.match(M.hold(run([], { val: 100, odd: true })), /instabile/);
+});
+test('secondo indice lontano: meno fiducia, ma non blocca', () => { const r = run(around(886), { val: 743 }, { refs: [{ val: 361, mixed: true }] }); assert.equal(r.kind, 'vendite'); assert.ok(r.score <= 60); assert.match(r.why.join(), /secondo indice/); assert.equal(run([], { val: 743 }, { refs: [{ val: 100 }] }).rel, 'bassa'); });
+test('versione non confermata: nessun consiglio, nemmeno su un valore scelto', () => { assert.equal(M.hold(run(around(280), { val: 283 }), false), 'versione non confermata'); assert.equal(M.hold(run([], { val: 1 }, { choice: 50 }), false), 'versione non confermata'); });
+test('una o due vendite lontane: stima come prima, ma senza consigli', () => { const r = run([300], { val: 100 }); assert.equal(r.kind, 'vendite'); assert.ok(r.split); assert.match(M.hold(r), /poche vendite/); });
+test('scelta dell\'utente: fonte o valore, mai presentata come verificata', () => {
+  const o = c => run(around(341), { val: 2455 }, { choice: c }); for (const [c, v] of [['vendite', 341], ['indice', 2455], [900, 900]]) { const r = o(c); assert.equal(r.kind, 'scelto'); near(r.val, v, 1); assert.equal(r.score, null); assert.equal(r.rel, 'non calcolata'); assert.match(r.why[0], /non un prezzo verificato/); assert.match(r.src, /da te/); assert.ok(r.split); assert.equal(M.hold(r), ''); assert.ok(M.advice(r, {}, 10, 25)); }
+  for (const c of [0, -5, NaN, 'x', null]) assert.equal(o(c).kind, 'discordante'); assert.equal(run([], null, { choice: 'indice' }).kind, 'insufficiente');
+});
+test('prezzi scritti a mano lontani dall\'indice: bloccati finché non scegli', () => { const m = [100, 101, 99].map(p => M.record({ price: p, kind: 'mano', source: 'Tu', lang: 'Italiano' })), ix = { val: 900, mixed: true, src: 'i' }; assert.equal(est(m, { index: ix }).kind, 'discordante'); assert.equal(est(m, { index: ix, override: 500 }).val, 500); });
+test('soglia alzata: valgono solo gli altri fattori di affidabilità', () => { const r = run(around(100), { val: 300 }, { maxRatio: 4 }); assert.equal(r.kind, 'vendite'); assert.equal(r.rel, 'buona'); assert.equal(M.hold(r), ''); });
