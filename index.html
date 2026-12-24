@@ -70,7 +70,7 @@ label>input,label>select,label>textarea{margin-top:5px;font-weight:400}
 .links{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
 th,td{text-align:left;padding:9px 10px 9px 0;border-bottom:1px solid var(--line);font-size:15px}
-.scroll{overflow-x:auto}
+.scroll{overflow-x:auto}.rng{display:flex;flex-wrap:wrap;gap:6px}.rng button{padding:0 11px;font-size:14px}.rng button[aria-pressed=true]{background:var(--sun);border-color:var(--sun);color:#141b33}.gr{position:relative}.home{padding-block:20px 8px}.hv0{font-size:16px;margin:0;font-weight:500;color:var(--mute)}.hv{font-size:36px;line-height:1.2;font-variant-numeric:tabular-nums}.home .stack>*+*{margin-top:12px}.gn{stroke-linecap:round}.gn .up{stroke:var(--good)}.gn .dn{stroke:var(--bad)}.gd.up{fill:var(--good)}.gd.dn{fill:var(--bad)}.mov .gn{animation:gl 1.1s ease-out both}.mov .ga{animation:gf .8s .5s both}@keyframes gl{from{clip-path:inset(-10px 100% -10px -10px)}to{clip-path:inset(-10px -10px -10px -10px)}}@keyframes gf{from{opacity:0}}.gr svg{display:block;max-width:100%;touch-action:pan-y}.gr text{fill:var(--mute);font-size:12px}.gl{stroke:var(--line);stroke-width:1}.gn{fill:none;stroke:var(--link);stroke-width:2;stroke-linejoin:round}.ga{fill:var(--link);opacity:.1}.gd{fill:var(--link);stroke:var(--bg);stroke-width:2}.gc line{stroke:var(--mute);stroke-width:1}.gt{position:absolute;pointer-events:none;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:14px;line-height:1.35;white-space:nowrap}
 td button{min-height:44px;padding:4px 12px}
 .stack>*+*{margin-top:18px}.inst{display:grid;grid-template-columns:minmax(110px,1fr) minmax(0,auto);gap:10px 16px;padding:16px 0;border-bottom:1px solid var(--line)}.inst>label,.inst>.links,.inst>p,.inst>.full{grid-column:1/-1;margin:0}.cands{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.cands button{flex-direction:column;padding:6px;font-size:13px;line-height:1.3;gap:4px;width:92px}.cands button[aria-pressed=true]{border:3px solid var(--sun)}.cands img{border-radius:4px;width:100%}.iv{text-align:right}.iv b{display:block;font-size:22px;font-variant-numeric:tabular-nums}@media(min-width:761px){#o-inst,#o-lang{max-width:720px}}summary{cursor:pointer;padding:11px 0;font-weight:600;color:var(--link)}
 .good{color:var(--good)}.bad{color:var(--bad)}
@@ -101,6 +101,7 @@ td button{min-height:44px;padding:4px 12px}
 </nav></header>
 
 <main id="valuta">
+<section class="band home" id="hm" hidden><div class="in"><div id="hm-g" class="stack"></div></div></section>
 <section class="hero band"><div class="in">
 <div>
 <h1>Che carta è e quanto vale?</h1>
@@ -172,7 +173,7 @@ td button{min-height:44px;padding:4px 12px}
 const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const API='https://api.tcgdex.net/v2/', PI='https://www.pokeinvest.io/api/';
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
-const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{toast('Memoria del browser piena: salvataggio non riuscito.');return false}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));if(k==='carte.inv')track();return true}catch{toast('Memoria del browser piena: salvataggio non riuscito.');return false}};
 const num=v=>{let s=String(v??'').replace(/[€\s]/g,'');if(s.includes(',')||/^\d{1,3}(\.\d{3})+$/.test(s))s=s.replace(/\./g,'').replace(',','.');const n=parseFloat(s);return isFinite(n)&&n>=0?n:null};
 const eur=n=>n==null?'–':n.toLocaleString('it-IT',{style:'currency',currency:'EUR'});
 const median=a=>{a=[...a].sort((x,y)=>x-y);const m=a.length>>1;return a.length%2?a[m]:(a[m-1]+a[m])/2};
@@ -219,7 +220,7 @@ const RMAP=[['hyper rare','mega hyper rare','black white rare','rara iper','mega
 const tier=(...n)=>{for(const x of n){const i=RMAP.findIndex(a=>a.includes(norm(x||'')));if(i>=0)return i+1}return null};
 const steps=t=>`<div class="steps" aria-hidden="true">${LEV.map((_,i)=>`<i${i>=t-1?' class="on"':''}></i>`).join('')}</div>`;
 const DEF={key:'',fix:.7,pct:5,ship:3,margin:25,hag:10,cond:Object.fromEntries(CONDS.map(c=>[c[0],c[2]]))};
-let opt={...DEF,...load('carte.opt',{})}, inv=load('carte.inv',[]), S=null, seq=0, found=[];
+let opt={...DEF,...load('carte.opt',{})}, inv=load('carte.inv',[]), hist=load('carte.hist',{}), S=null, seq=0, found=[];
 
 let tt;
 function toast(m,label,fn){const t=$('#toast');t.textContent=m;if(label){const b=document.createElement('button');b.textContent=label;b.onclick=()=>{t.hidden=true;fn()};t.append(b)}t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,label?9000:4500)}
@@ -491,22 +492,56 @@ function list(){totals();const q=norm($('#inv-q').value),f=$('#inv-f').value,a=i
 <p>${lv(x)?`${LEV[lv(x)-1][0]}, livello ${lv(x)} di 9`:'Fuori classifica'}</p>`}<div data-val>${vline(x)}</div>
 <div class="fields">${x.lot?'':`<label>Valore Pullaxy €<input data-k="pxy" inputmode="decimal" autocomplete="off" value="${val(x,'pxy')}"></label>`}<label>Situazione<select data-k="status">${opts(['In casa','In vendita','Venduta'],x.status)}</select></label><label>Pagata €<input data-k="paid" inputmode="decimal" value="${val(x,'paid')}"></label><label>In vendita a €<input data-k="price" inputmode="decimal" value="${val(x,'price')}"></label><label>Venduta a €<input data-k="sold" inputmode="decimal" value="${val(x,'sold')}"></label><label data-sd${x.status==='Venduta'?'':' hidden'}>Venduta il<input data-k="sdate" type="date" max="${stamp()}" value="${esc(x.sdate||'')}"></label></div>
 <div class="links">${/^https:\/\/www\.vinted\.it\/items\/\d+$/.test(x.url||'')?`<a class="btn" target="_blank" rel="noopener" href="${x.url}">Vedi annuncio</a>`:''}<button data-del>Elimina</button></div></div></article>`).join(''):`<div class="panel"><h3>${inv.length?'Nessuna carta con questi filtri':'Non hai ancora aggiunto carte'}</h3>${inv.length?'':'<p style="margin:6px 0 14px">Valuta una carta e premi "Aggiungi alle mie carte".</p><button class="main" data-tab="valuta">Valuta una carta</button>'}</div>`}
-async function refresh(){const b=$('#refresh'),a=inv.filter(x=>x.status!=='Venduta'&&!x.pxy&&!x.comps?.length&&!x.lot);b.disabled=true;let ok=0,ko=0;
+async function refresh(quiet){const b=$('#refresh');if(b.disabled)return 0;const a=inv.filter(x=>x.status!=='Venduta'&&!x.pxy&&!x.comps?.length&&!x.lot);b.disabled=true;let ok=0,ko=0;
   for(const x of a){b.textContent=`Aggiorno ${ok+ko+1} di ${a.length}…`;
     try{let c;try{c=await get(API+x.src+'/cards/'+encodeURIComponent(x.cid))}catch(e){if(e.status!==404)throw e;c=await get(API+(x.src==='it'?'en':'it')+'/cards/'+encodeURIComponent(x.cid))}
       let vi=vars(c).findIndex(v=>x.vid&&v.variantId===x.vid);if(vi<0)vi=x.vid?-1:0;if(vi<0)throw 0;
-      const s={...x,card:c,vi,comps:[],ja:x.lang==='Giapponese'&&x.jid?await get(API+'ja/cards/'+encodeURIComponent(x.jid)):null,fx:x.lang==='Inglese'?await rate().catch(()=>null):null};x.raw=rawEst(s)?.val??null;if(x.mode==='graded'&&!instVal(s,x.grader,x.grade)){if(!opt.key)throw 0;s.pi=await piFor(vars(c)[vi],false,x.pi);s.fx=await rate()}
-      const r=evalu(s);if(!r)throw 0;x.val=r.val;x.mix=!!r.mix;x.vdate=Date.now();ok++}catch{ko++}}
-  save('carte.inv',inv);b.disabled=false;b.textContent='Aggiorna i valori';list();
+      const s={...x,card:c,vi,comps:[],ja:x.lang==='Giapponese'&&x.jid?await get(API+'ja/cards/'+encodeURIComponent(x.jid)):null,fx:x.lang==='Inglese'?await rate().catch(()=>null):null};x.raw=rawEst(s)?.val??null;if(x.mode==='graded'&&!instVal(s,x.grader,x.grade)){if(!opt.key||quiet)throw 0;s.pi=await piFor(vars(c)[vi],false,x.pi);s.fx=await rate()}
+      const r=evalu(s);if(!r)throw 0;if(x.pxy||x.status==='Venduta')continue;x.val=r.val;x.mix=!!r.mix;x.vdate=Date.now();ok++}catch{ko++}}
+  save('carte.inv',inv);b.disabled=false;b.textContent='Aggiorna i valori';if(!$('#carte').hidden&&!(quiet&&$('#carte').contains(document.activeElement)))list();if(!$('#stat').hidden)stats();if(quiet)return ok;
+
   const man=inv.filter(x=>x.status!=='Venduta'&&(x.pxy||x.comps?.length)).length;
-  toast(`${ok} aggiornate${ko?`, ${ko} non aggiornate`:''}${man?`, ${man} con prezzi a mano lasciate com'erano`:''}.`)}
+  toast(`${ok} aggiornate${ko?`, ${ko} non aggiornate`:''}${man?`, ${man} con prezzi a mano lasciate com'erano`:''}.`);return ok}
 function down(name,type,text){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
 const stamp=()=>{const d=new Date;return[d.getFullYear(),d.getMonth()+1,d.getDate()].map(n=>String(n).padStart(2,'0')).join('-')};
 function csv(){const n=v=>v==null?'':v.toFixed(2).replace('.',','),q=v=>{let s=String(v??'');if(/^[=+\-@]/.test(s))s="'"+s;return'"'+s.replace(/"/g,'""')+'"'};
   down(`carte-${stamp()}.csv`,'text/csv;charset=utf-8','\ufeff'+[['Carta','Espansione','Numero','Rarità','Versione','Lingua','Stato o voto','Certificato','Situazione','Valore','Data valore','Valore Pullaxy','Pagata','In vendita a','Venduta a','Venduta il'],...inv.map(x=>[x.name,x.set,x.no,x.rarity,x.vname,x.lang,x.mode==='graded'?x.grader+' '+x.grade:x.cond,x.cert,x.status,n(x.val),x.vdate?day(x.vdate):'',n(x.pxy),n(x.paid),n(x.price),n(x.sold),x.sdate?day(x.sdate):''])].map(r=>r.map(q).join(';')).join('\r\n'))}
 async function restore(f){try{const j=JSON.parse(await f.text());if(j.app!=='carte-simone'||!Array.isArray(j.inv)||!j.inv.every(x=>x&&x.id&&x.name&&x.cid))throw 0;
-  const old=inv,og=grad,ng={...grad};for(const[k,o]of Object.entries(j.grad||{}))if(o&&typeof o==='object'){const c=Object.fromEntries(Object.entries(o).filter(([,a])=>Array.isArray(a)&&a.length&&a.every(n=>typeof n==='number'&&n>0)));if(Object.keys(c).length)ng[k]={...c,...grad[k]}}
-  grad=ng;save('carte.grad',grad);const ids=new Set(inv.map(x=>x.id)),neu=j.inv.filter(x=>!ids.has(x.id));inv=[...inv,...neu];save('carte.inv',inv);list();toast(`${neu.length} carte ripristinate.`,'Annulla',()=>{inv=old;grad=og;save('carte.inv',inv);save('carte.grad',grad);list()})}catch{toast('Questo file non è una copia valida.')}}
+  const old=inv,og=grad,oh={...hist},ng={...grad};for(const[k,o]of Object.entries(j.grad||{}))if(o&&typeof o==='object'){const c=Object.fromEntries(Object.entries(o).filter(([,a])=>Array.isArray(a)&&a.length&&a.every(n=>typeof n==='number'&&n>0)));if(Object.keys(c).length)ng[k]={...c,...grad[k]}}
+  grad=ng;save('carte.grad',grad);for(const[k,v]of Object.entries(j.hist||{}))if(/^\d{4}-\d{2}-\d{2}$/.test(k)&&typeof v==='number'&&v>=0&&!(k in hist))hist[k]=v;
+  const ids=new Set(inv.map(x=>x.id)),neu=j.inv.filter(x=>!ids.has(x.id)),pd=new Map(j.inv.filter(x=>typeof x.paid==='number').map(x=>[x.id,x.paid]));let fix=0;inv=[...inv.map(x=>x.paid==null&&pd.has(x.id)?(fix++,{...x,paid:pd.get(x.id)}):x),...neu];save('carte.inv',inv);list();toast(`${neu.length} carte ripristinate${fix?`, "Pagata" aggiunto a ${fix}`:''}.`,'Annulla',()=>{inv=old;grad=og;hist=oh;save('carte.inv',inv);save('carte.grad',grad);list()})}catch{toast('Questo file non è una copia valida.')}}
+
+/* ---------- andamento del valore: un punto al giorno ---------- */
+function track(){const o=inv.filter(x=>x.status!=='Venduta');if(!o.length&&!Object.keys(hist).length)return;
+  hist[stamp()]=Math.round(o.reduce((t,x)=>t+(x.val||0),0)*100)/100;try{localStorage.setItem('carte.hist',JSON.stringify(hist))}catch{}
+  if(!$('#valuta').hidden)trend()}
+let hr=load('carte.hr','30');
+const dt=k=>new Date(k+'T12:00').getTime();
+/* in alto nella schermata iniziale e nelle statistiche */
+function trend(anim){const own=inv.some(x=>x.status!=='Venduta');$('#hm').hidden=!own;if(!$('#valuta').hidden){if(own)plot($('#hm-g'),true,anim)}else if(!$('#stat').hidden&&$('#st-g'))plot($('#st-g'),false,anim)}
+const calm=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
+function count(el,to){const t0=performance.now(),f=t=>{if(!el.isConnected)return;const k=Math.min(1,(t-t0)/900);el.textContent=eur(to*(1-(1-k)**3));if(k<1)requestAnimationFrame(f)};requestAnimationFrame(f);setTimeout(()=>{el.textContent=eur(to)},1100)}
+function plot(box,home,anim){const D=864e5,now=dt(stamp()),all=Object.entries(hist).sort((a,b)=>a[0]<b[0]?-1:1).map(([k,v])=>({k,t:dt(k),v})),a=all.filter(p=>hr==='0'||p.t>=now-hr*D-D/2);
+  const R=[['30','30 giorni'],['90','3 mesi'],['365','1 anno'],['0','Tutto']],last=a.at(-1),d=a.length>1?last.v-a[0].v:0,pc=a.length>1&&a[0].v>0?d/a[0].v*100:null;
+  const tot=home?`<div><h2 class="hv0">Valore della collezione</h2><b class="hv">${eur(last?.v??0)}</b></div>`:'<h3>Andamento del valore</h3>',ends=()=>{if(home&&anim&&!calm()&&last)count(box.querySelector('.hv'),last.v)};
+  let h=`${tot}<div class="rng" role="group" aria-label="Periodo del grafico">${R.map(([v,t])=>`<button data-hr="${v}" aria-pressed="${hr===v}">${t}</button>`).join('')}</div>`;
+  if(a.length<2){box.innerHTML=h+`<p>${last?`Primo valore registrato il ${day(last.t)}: <b>${eur(last.v)}</b>. `:''}La linea compare dal secondo giorno in cui apri l'app.</p>`;ends();return}
+  h+=`<p><b class="${d<0?'bad':d>0?'good':''}">${d>0?'+':''}${eur(d)}${pc!=null?` (${d>0?'+':''}${pc.toFixed(1).replace('.',',')}%)`:''}</b> dal ${day(a[0].t)}</p>`;
+  const Wd=Math.max(260,box.clientWidth),H=home?170:220,L=62,Rt=14,T=12,B=28;let lo=Math.min(...a.map(p=>p.v)),hi=Math.max(...a.map(p=>p.v));if(hi-lo<1){lo=Math.max(0,lo-1);hi+=1}
+  const raw=(hi-lo)/3,m=10**Math.floor(Math.log10(raw)),st=[1,2,5,10].map(x=>x*m).find(x=>x>=raw);lo=Math.floor(lo/st)*st;hi=Math.ceil(hi/st)*st;
+  const X=t=>L+(t-a[0].t)/(last.t-a[0].t)*(Wd-L-Rt),Y=v=>T+(hi-v)/(hi-lo)*(H-T-B),n0=Math.round((hi-lo)/st),tk=Array.from({length:n0+1},(_,i)=>lo+i*st),lab=v=>v.toLocaleString('it-IT',{minimumFractionDigits:st<1?1:0,maximumFractionDigits:st<1?1:0})+' €',dd=t=>new Date(t).toLocaleDateString('it-IT',{day:'numeric',month:'short',...(last.t-a[0].t>330*D?{year:'2-digit'}:{})});
+  const pts=a.map(p=>`${X(p.t).toFixed(1)},${Y(p.v).toFixed(1)}`),dir=i=>a[i].v>a[i-1].v?'up':a[i].v<a[i-1].v?'dn':'eq',sg=[];for(let i=1;i<a.length;i++){const c=dir(i),z=sg.at(-1);if(z?.c===c)z.p.push(pts[i]);else sg.push({c,p:[pts[i-1],pts[i]]})}
+  h+=`<div class="gr"><svg width="${Wd}" height="${H}" viewBox="0 0 ${Wd} ${H}" role="img" tabindex="0" aria-label="Valore della collezione: ${esc(eur(a[0].v))} il ${day(a[0].t)}, ${esc(eur(last.v))} il ${day(last.t)}">${tk.map(v=>`<line x1="${L}" x2="${Wd-Rt}" y1="${Y(v)}" y2="${Y(v)}" class="gl"/><text x="${L-8}" y="${Y(v)+4}" text-anchor="end">${lab(v)}</text>`).join('')}
+<polygon points="${X(a[0].t)},${H-B} ${pts.join(' ')} ${X(last.t)},${H-B}" class="ga"/><g class="gn">${sg.map(z=>`<polyline points="${z.p.join(' ')}" class="${z.c}"/>`).join('')}</g>${a.length<=12?a.slice(0,-1).map(p=>`<circle cx="${X(p.t)}" cy="${Y(p.v)}" r="3" class="gd"/>`).join(''):''}<circle cx="${X(last.t)}" cy="${Y(last.v)}" r="5" class="gd ${sg.at(-1).c}"/>
+<text x="${L}" y="${H-6}">${dd(a[0].t)}</text><text x="${Wd-Rt}" y="${H-6}" text-anchor="end">${dd(last.t)}</text><g class="gc" visibility="hidden"><line y1="${T}" y2="${H-B}"/><circle r="5" class="gd"/></g></svg><div class="gt" hidden></div></div>
+${home?'<p><button data-tab="stat">Vedi le statistiche</button></p>':`<p class="small">Un punto per ogni giorno in cui apri l'app. La linea cambia quando aggiorni i valori, aggiungi carte o le vendi. Verde: sale. Rosso: scende. Azzurro o blu: resta uguale.</p><details><summary>Vedi i valori in tabella</summary><div class="scroll"><table><thead><tr><th scope="col">Giorno</th><th scope="col">Valore</th></tr></thead><tbody>${[...a].reverse().map(p=>`<tr><td>${day(p.t)}</td><td>${eur(p.v)}</td></tr>`).join('')}</tbody></table></div></details>`}`;
+  box.innerHTML=h;box.classList.toggle('mov',!!anim&&!calm());ends();const sv=box.querySelector('svg'),g=sv.querySelector('.gc'),tp=box.querySelector('.gt');let i=a.length-1;
+  const see=n=>{i=Math.max(0,Math.min(a.length-1,n));const p=a[i],x=X(p.t);g.setAttribute('visibility','visible');g.firstChild.setAttribute('x1',x);g.firstChild.setAttribute('x2',x);g.lastChild.setAttribute('cx',x);g.lastChild.setAttribute('cy',Y(p.v));tp.hidden=false;tp.innerHTML=`<b>${eur(p.v)}</b><br>${day(p.t)}`;tp.style.left=Math.max(0,Math.min(Wd-tp.offsetWidth,x-tp.offsetWidth/2))+'px';tp.style.top=(Y(p.v)>90?Y(p.v)-tp.offsetHeight-12:Y(p.v)+14)+'px'},off=()=>{g.setAttribute('visibility','hidden');tp.hidden=true};
+  const mv=e=>{const x=e.clientX-sv.getBoundingClientRect().left;let b=0;a.forEach((p,n)=>{if(Math.abs(X(p.t)-x)<Math.abs(X(a[b].t)-x))b=n});see(b)};
+  sv.onpointermove=mv;sv.onpointerdown=mv;sv.onpointerleave=e=>{if(e.pointerType==='mouse')off()};sv.onblur=off;sv.onkeydown=e=>{const s={ArrowLeft:-1,ArrowRight:1}[e.key];if(s){e.preventDefault();see(i+s)}}}
+addEventListener('resize',()=>trend());
+/* una volta al giorno rinnova da solo i valori automatici: quelli di Pullaxy restano com'erano */
+async function daily(){if(!navigator.onLine||load('carte.auto','')===stamp()||!inv.some(x=>x.status!=='Venduta'&&!x.pxy&&!x.comps?.length&&!x.lot))return;if(await refresh(true))save('carte.auto',stamp())}
 
 /* ---------- statistiche ---------- */
 function stats(){const per=$('#st-p').value,now=stamp(),pre=per==='y'?now.slice(0,4):per==='m'?now.slice(0,7):'';
@@ -544,6 +579,7 @@ function coll(sum,nm,one,box,tab){const own=inv.filter(x=>x.status!=='Venduta');
   if(!own.length){$('#st-c').innerHTML=h+'<p>Aggiungi le carte che possiedi per vedere quanto valgono in tutto.</p>';return}
   const v=own.filter(x=>x.val!=null),V=a=>sum(a,x=>x.val||0),both=v.filter(x=>x.paid!=null),d=V(both)-sum(both,x=>x.paid),lots=own.filter(x=>x.lot),nv=own.filter(x=>x.val==null&&!x.lot),raw=nv.filter(x=>x.raw),on=own.filter(x=>x.status==='In vendita');
   h+=box([[eur(V(own)),'Valore complessivo'],[own.length,'Carte e lotti che hai'],[eur(V(own.filter(x=>x.status==='In casa'))),'Valore in casa'],[eur(V(on)),'Valore in vendita'],[both.length?eur(d):'–','Differenza con quanto pagate',both.length?d<0?'bad':'good':'']]);
+  h+='<div id="st-g" class="stack"></div>';
   const n=[];if(nv.length)n.push(`${one(nv.length,'carta senza valore esclusa','carte senza valore escluse')}${raw.length?` (senza gradazione varrebbero circa ${eur(sum(raw,x=>x.raw))})`:''}: scrivi il valore Pullaxy per contarle.`);
   if(lots.length)n.push(`${one(lots.length,'lotto escluso','lotti esclusi')} dal valore.`);if(both.length&&both.length<v.length)n.push(`La differenza conta solo ${one(both.length,'carta','carte')} con "Pagata".`);
   if(n.length)h+=`<p class="small">${n.join(' ')}</p>`;
@@ -551,17 +587,17 @@ function coll(sum,nm,one,box,tab){const own=inv.filter(x=>x.status!=='Venduta');
   const gi=grp(x=>x.mode==='graded'?x.grader||'Altro':null),S1=grp(x=>x.set||'Senza espansione'),HD=n=>[n,'Carte','Valore'],st=nv.length?'<p class="small">* Alcune carte non hanno ancora un valore.</p>':'';
   if(S1.length)h+=`<h3>Per espansione</h3>${tab(HD('Espansione'),S1.slice(0,8))}${S1.length>8?`<details><summary>Vedi le altre ${S1.length-8}</summary>${tab(HD('Espansione'),S1.slice(8))}</details>`:''}<h3>Per lingua</h3>${tab(HD('Lingua'),grp(x=>x.lang||'Non indicata'))}<h3>Per tipo</h3>${tab(HD('Tipo'),grp(x=>x.mode==='graded'?'Gradate':'Non gradate'))}${gi.length?`<h3>Gradate per istituto</h3>${tab(HD('Istituto'),gi)}`:''}${st}`;
   const top=[...v].sort((a,b)=>b.val-a.val).slice(0,5);if(top.length)h+=`<h3>Le più preziose</h3>${tab(['Carta','Valore'],top.map(x=>[nm(x),eur(x.val)]))}`;
-  $('#st-c').innerHTML=h}
+  $('#st-c').innerHTML=h;trend(true)}
 
 /* ---------- impostazioni e navigazione ---------- */
 function tab(t){for(const id of['valuta','rare','carte','stat','opz'])$('#'+id).hidden=id!==t;document.querySelectorAll('nav button').forEach(b=>b.dataset.tab===t?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
-  if(t==='carte')list();if(t==='stat')stats();if(t==='opz'){$('#o-key').value=opt.key;for(const k of['fix','pct','ship','margin','hag'])$('#o-'+k).value=String(opt[k]).replace('.',',');$('#o-cond').innerHTML=CONDS.map(c=>`<label>${c[1]}, %<input data-c="${c[0]}" inputmode="decimal" value="${esc(opt.cond[c[0]])}"></label>`).join('')}
+  if(t==='carte')list();if(t==='stat')stats();if(t==='valuta')trend(true);if(t==='opz'){$('#o-key').value=opt.key;for(const k of['fix','pct','ship','margin','hag'])$('#o-'+k).value=String(opt[k]).replace('.',',');$('#o-cond').innerHTML=CONDS.map(c=>`<label>${c[1]}, %<input data-c="${c[0]}" inputmode="decimal" value="${esc(opt.cond[c[0]])}"></label>`).join('')}
   scrollTo(0,0)}
 $('#o-save').onclick=()=>{const o={...opt,key:$('#o-key').value.trim(),cond:{...opt.cond}};for(const k of['fix','pct','ship','margin','hag'])o[k]=num($('#o-'+k).value)??DEF[k];o.margin=Math.min(o.margin,95);o.hag=Math.min(o.hag,95);
   document.querySelectorAll('[data-c]').forEach(i=>o.cond[i.dataset.c]=num(i.value)??DEF.cond[i.dataset.c]);opt=o;if(save('carte.opt',opt))toast('Impostazioni salvate.');
   if(S){if(S.mode==='graded'&&!S.pi)loadPi();else calc(false)}};
 document.addEventListener('click',async e=>{if(e.target.closest('[data-rare]')){e.preventDefault();tab('rare');return}const b=e.target.closest('button');if(!b)return;const d=b.dataset;
-  if(d.tab)tab(d.tab);else if(d.pick)open(found[d.pick]);else if(d.ex)open(EX[d.ex]);else if(d.lev){tab('valuta');open(LX[d.lev])}
+  if(d.tab)tab(d.tab);else if(d.hr){const w=b.closest('#hm-g,#st-g');hr=d.hr;save('carte.hr',hr);trend(true);w.querySelector(`[data-hr="${hr}"]`).focus()}else if(d.pick)open(found[d.pick]);else if(d.ex)open(EX[d.ex]);else if(d.lev){tab('valuta');open(LX[d.lev])}
   else if(d.mode){if(S.mode===d.mode)return;S.mode=d.mode;S.comps=[];$('#s-comps').value='';noPxy();if(d.mode==='graded'&&!S.pi)loadPi();else calc()}
   else if(d.ja){S.ja=S.jaC.find(x=>x.id===d.ja);S.jaSt='mano';syncRaw('Giapponese');calc()}
   else if(d.ul){S.lang=d.ul;$('#s-lang').value=d.ul;noPxy();calc();$('#o-val').scrollIntoView({block:'center'})}
@@ -570,7 +606,7 @@ document.addEventListener('click',async e=>{if(e.target.closest('[data-rare]')){
   else if(d.copy){const f=$('#'+d.copy);try{await navigator.clipboard.writeText(f.value);toast('Copiato.')}catch{f.select();document.execCommand('copy')?toast('Copiato.'):toast('Seleziona il testo e copialo.')}}
   else if('del'in d){const id=b.closest('.item').dataset.id,i=inv.findIndex(x=>x.id===id),x=inv[i];inv.splice(i,1);save('carte.inv',inv);list();toast('Carta eliminata.','Annulla',()=>{inv.splice(i,0,x);save('carte.inv',inv);list()})}
   else if(b.id==='add')add();else if(b.id==='refresh')refresh();else if(b.id==='csv')csv();
-  else if(b.id==='backup')down(`copia-carte-${stamp()}.json`,'application/json',JSON.stringify({app:'carte-simone',inv,grad}))});
+  else if(b.id==='backup')down(`copia-carte-${stamp()}.json`,'application/json',JSON.stringify({app:'carte-simone',inv,grad,hist}))});
 document.addEventListener('input',e=>{const t=e.target,v=t.value;
   if(t.id==='inv-q')list();if(!S)return;
   if(t.id==='s-grade'){noPxy();S.grade=v.trim().replace(',','.');calc()}
@@ -595,6 +631,7 @@ const LX=LEV.map(l=>{const k=l[6].lastIndexOf('-'),s=l[6].slice(0,k);return{id:l
 $('#ladder').innerHTML=LEV.map((l,i)=>`<section class="lev"><button data-lev="${i}" aria-label="Valuta l'esempio ${esc(l[7])}">${pic(LX[i])}</button><div><h2>${i+1}. ${l[0]}</h2>${steps(i+1)}<p>${l[1]}</p></div><div><span class="small">Prezzo tipico</span><b class="big">${eur(l[2])}</b><p class="small">Una su due costa tra ${eur(l[3])} e ${eur(l[4])}. ${l[5].toLocaleString('it-IT')} carte diverse.</p></div></section>`).join('');
 if('serviceWorker'in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 $('#fan').innerHTML=EX.map((c,i)=>`<button data-ex="${i}" aria-label="Prova con ${esc(c.name)}"><img alt="" src="${c.image}/low.webp"></button>`).join('');
+track();trend(true);daily();
 }
 </script>
 </body>
