@@ -31,12 +31,12 @@ test('voto: la variante del 10 resta separata', () => {
   assert.equal(why(p, { ...g, grader: 'PSA', grade: 'Pristine 10' }), 'altro istituto'); assert.equal(why(p, {}), 'gradata');
 });
 test('stato della carta letto dal titolo', () => {
-  assert.equal(M.condOf('Charizard NM'), 'NM'); assert.equal(M.condOf('Lightly Played'), 'LP'); assert.equal(M.condOf('damaged card'), 'PO'); assert.equal(M.condOf('Charizard 330 HP holo'), null); assert.equal(M.condOf('Charizard'), null);
+  assert.equal(M.condOf('Charizard NM'), 'NM'); assert.equal(M.condOf('Lightly Played'), 'EX'); assert.equal(M.condOf('Moderately Played'), 'GD'); assert.equal(M.condOf('Heavily Played'), 'PL'); assert.equal(M.condOf('LP/MP'), 'GD'); assert.equal(M.condOf('MP-HP 4/102'), 'PL'); assert.equal(M.condOf('damaged card'), 'PO'); assert.equal(M.condOf('Charizard 330 HP holo'), null); assert.equal(M.condOf('Charizard'), null);
 });
 test('filtro vendite: ogni differenza esclude la vendita e dice perché', () => {
   assert.equal(why(sale(100, 1)), '');
   assert.match(why(sale(100, 1, { lang: 'Inglese' })), /altra lingua/); assert.match(why(sale(100, 1, { lang: null, langGuess: 'Inglese' })), /probabile inglese/);
-  assert.match(why(sale(100, 1, { cond: 'PL' })), /altro stato/); assert.equal(why(sale(100, 1, { cond: null }), { cond: 'LP' }), 'stato non indicato');
+  assert.match(why(sale(100, 1, { cond: 'PL' })), /altro stato/); assert.equal(why(sale(100, 1, { cond: null }), { cond: 'LP' }), 'stato non indicato'); assert.equal(why(sale(100, 1, { cond: null })), 'stato non indicato');
   assert.equal(why(sale(100, 1, { title: 'Charizard 6/165' })), 'numero di carta diverso'); assert.equal(why(sale(100, 1, { title: 'Lot of 5 Charizard' })), 'lotto o più carte');
   assert.match(why(sale(100, 1, { title: 'Charizard proxy' })), /non originale/); assert.equal(why(sale(100, 1, { kind: 'offerta' })), 'ancora in vendita');
   assert.equal(why(sale(100, 1, { title: 'Charizard reverse holo' })), 'reverse'); assert.equal(why(sale(100, 1, { title: 'Charizard 1st Edition' })), 'prima edizione');
@@ -47,7 +47,7 @@ test('PokeInvest: lingua non scritta = inglese probabile, mai prezzo italiano', 
   const s = { sale_id: 'ps_1', date: ago(0), price_usd: 100, platform: 'eBay', title: 'Charizard ex 199/165 NM', url: 'https://www.ebay.com/itm/1', status: 'counted' }, r = M.fromPokeInvest(s, {}, RATES);
   near(r.eur, 90); assert.equal(r.lang, null); assert.equal(r.langGuess, 'Inglese'); assert.ok(r.missing.includes('lingua') && r.missing.includes('spedizione'));
   assert.match(why(r), /probabile inglese/); assert.equal(why(r, { lang: 'Inglese' }), '');
-  assert.equal(why(M.fromPokeInvest({ ...s, title: 'Charizard ex 199/165 ITALIAN' }, {}, RATES)), '');
+  assert.equal(why(M.fromPokeInvest({ ...s, title: 'Charizard ex 199/165 NM ITALIAN' }, {}, RATES)), '');
   assert.match(why(M.fromPokeInvest({ ...s, status: 'held', held_reason: 'lot' }, {}, RATES), { lang: 'Inglese' }), /esclusa dalla fonte/);
   assert.equal(M.fromPokeInvest({ ...s, url: 'javascript:alert(1)' }, {}, RATES).url, null);
 });
@@ -99,3 +99,59 @@ test('consigli: rapida < valore < annuncio, spiegati', () => {
 test('collezione: mercato separato da carte aggiunte, tolte e metodo cambiato', () => {
   assert.deepEqual(M.flow({ a: { v: 10, k: 1 }, b: { v: 5, k: 1 }, c: { v: 7, k: 1 } }, { a: { v: 12, k: 1 }, c: { v: 9, k: 2 }, d: { v: 20, k: 1 } }), { market: 2, added: 20, removed: 5, method: 2 });
 });
+
+/* ---------- aggiunte del collaudo del 24/12/2026 ---------- */
+const PI = (o = {}) => M.fromPokeInvest({ sale_id: 'ps_' + ++id, date: ago(2), price_usd: 100, platform: 'TCGplayer', title: 'Charizard ex - 199/165 · Near Mint · Holofoil · English', url: null, status: 'counted', outlier: false, ...o }, { variant: M.variantOf('') }, RATES);
+const EN = { lang: 'Inglese' };
+test('dati mancanti o rotti: esclusi con motivo, mai un errore', () => {
+  assert.equal(why(PI(), EN), '');
+  for (const p of [null, undefined, NaN, 0, -5, '100']) assert.equal(why(PI({ price_usd: p }), EN), 'prezzo mancante o non valido');
+  assert.equal(why(PI({ title: null }), EN), 'stato non indicato'); assert.doesNotThrow(() => M.fromPokeInvest({}, {}, null)); assert.equal(PI({ title: 7 }).title, '7');
+  assert.equal(why(PI({ grader: 'GRADED', grade: null }), { ...EN, mode: 'graded', grader: 'PSA', grade: '10' }), 'altro istituto');
+  assert.equal(why(PI({ grader: 'PSA', grade: null }), { ...EN, mode: 'graded', grader: 'PSA', grade: '10' }), 'voto non indicato');
+  const r = est([PI({ date: null }), PI({ date: ago(400) })], { target: EN }); assert.equal(r.kind, 'insufficiente');
+});
+test('titoli TCGplayer: stato, lingua e reverse letti dal titolo', () => {
+  assert.match(why(PI({ title: 'Lechonk · Lightly Played · Normal · English' }), EN), /altro stato: EX/);
+  assert.equal(why(PI({ title: 'Lechonk · Near Mint · Reverse Holofoil · English' }), EN), 'reverse');
+  assert.equal(why(PI({ title: 'Lechonk · Near Mint · Reverse Holofoil · English' }), { ...EN, variant: M.variantOf('Reverse') }), '');
+  assert.match(why(PI({ title: 'Charizard ex · Near Mint · Holofoil · Japanese' }), EN), /altra lingua: giapponese/);
+});
+test('stampe che condividono il prodotto: solo quella giusta', () => {
+  const n = M.variantOf('Normale'), rv = M.variantOf('Reverse'), f = M.variantOf('1a Edizione'), u = M.variantOf('illimitato');
+  assert.ok(M.samePrint(n, 'Lechonk #181') && !M.samePrint(n, 'Lechonk [Reverse Holo] #181')); assert.ok(M.samePrint(rv, 'Lechonk [Reverse Holo] #181') && !M.samePrint(rv, 'Lechonk #181'));
+  assert.ok(M.samePrint(f, 'Charizard [1st Edition] #4') && !M.samePrint(f, 'Charizard #4')); assert.ok(!M.samePrint(u, 'Charizard [Shadowless] #4'));
+});
+test('voti: PSA 9, PSA 10, CGC 10 e CGC Pristine 10 non si mescolano mai', () => {
+  const all = [['PSA', '9'], ['PSA', '10'], ['CGC', '10'], ['CGC', 'Pristine 10'], ['BGS', '9.5'], ['BGS', 'Black Label 10']];
+  for (const [g, v] of all) for (const [tg, tv] of all) assert.equal(why(PI({ grader: g, grade: v, title: 'Charizard 199/165 English' }), { ...EN, mode: 'graded', grader: tg, grade: tv }) === '', g === tg && v === tv, `${g} ${v} / ${tg} ${tv}`);
+});
+test('vendite non confrontabili: il prezzo non cambia di un centesimo', () => {
+  const good = [100, 102, 98, 101, 99].map(p => sale(p, 5)), base = est(good).val;
+  const bad = [{ lang: 'Inglese' }, { lang: 'Giapponese' }, { cond: 'PL' }, { cond: null }, { kind: 'offerta' }, { mode: 'graded', grader: 'PSA', grade: '10' }, { title: 'Charizard reverse' }, { title: 'Lotto Charizard' }, { title: 'Charizard 12/165' }, { title: 'Charizard read description' }, { price: null }, { date: ago(800) }].map(o => sale(5000, 1, o));
+  const r = est([...good, ...bad]); assert.equal(r.val, base); assert.equal(r.n, 5); assert.equal(r.excluded.length, bad.length); assert.ok(r.excluded.every(x => x.why));
+});
+test('doppioni tra fonti: stesso oggetto eBay o stessa vendita senza link', () => {
+  const a = sale(100, 1, { source: 'PokeInvest', url: 'https://www.ebay.com/itm/123456?x=1' }), b = sale(100, 1, { source: 'Scritta da te', url: 'https://www.ebay.it/itm/charizard-ex/123456' });
+  assert.equal(M.dedupe([a, b]).dup.length, 1);
+  const c = sale(77, 1, { platform: 'eBay', source: 'PokeInvest' }), d = sale(77, 1, { platform: 'eBay', source: 'Scritta da te', url: null }); assert.equal(M.dedupe([c, d]).dup.length, 1);
+  /* due copie uguali vendute lo stesso giorno dalla stessa fonte restano due vendite */
+  assert.equal(M.dedupe([PI(), PI()]).keep.length, 2); assert.equal(M.dedupe([a, { ...b, url: 'https://www.ebay.it/itm/999' }]).keep.length, 2);
+});
+test('periodi 7, 30 e 90 giorni ai bordi, elenco non completo segnalato', () => {
+  const l = [1, 6, 8, 29, 31, 89, 91].map(d => sale(100, d)), p = M.periods(l, NOW); assert.deepEqual([p[7].n, p[30].n, p[90].n], [2, 4, 6]); assert.equal(p[90].partial, false);
+  const q = M.periods([...l, sale(100, 2), sale(100, 40), sale(100, 50)], NOW, ago(20)); assert.equal(q[7].partial, false); assert.equal(q[30].partial, true); assert.equal(q.trend, null);
+});
+test('valute: ogni vendita con il cambio del suo giorno, senza cambio è esclusa', () => {
+  near(PI({ date: '2026-12-24' }).eur, 90); near(PI({ date: '2026-12-19' }).eur, 92); assert.equal(why(PI({ date: '2026-11-01' }), EN), 'cambio non disponibile');
+});
+test('affidabilità: prezzi sparsi o lontani dall\'indice non sono mai "buona"', () => {
+  const wide = est([10, 25, 40, 80, 160].map(p => sale(p, 3))); assert.notEqual(wide.rel, 'buona');
+  const c = est([100, 101, 99, 100, 102].map(p => sale(p, 3)), { index: { val: 700, lo: 650, hi: 750, src: 'x' } }); assert.equal(c.rel, 'bassa'); assert.match(c.why.join(), /lontane dall'indice/);
+  assert.equal(est([100, 101, 99, 100, 102].map(p => sale(p, 3)), { index: { val: 110, lo: 100, hi: 120, src: 'x' } }).rel, 'buona');
+});
+test('un indice non finge mai un numero di vendite', () => { const r = est([], { index: { val: 50, lo: 45, hi: 55, src: 'Cardmarket' } }); assert.equal(r.kind, 'indice'); assert.equal(r.n, 0); assert.doesNotMatch(r.src, /\d+ vendit/); });
+test('segnale "anomalo" della fonte: vale per le gradate, le non gradate le giudica il motore', () => {
+  assert.equal(M.outliers([PI({ outlier: true })]).keep.length, 1); assert.equal(M.outliers([PI({ outlier: true, grader: 'PSA', grade: '10' })]).keep.length, 0);
+});
+test('commissione non inserita: nessuna trattenuta inventata', () => { assert.equal(M.net(100, {}), 100); assert.equal(M.net(100, { sellPct: 5, pack: 1 }), 94); });
