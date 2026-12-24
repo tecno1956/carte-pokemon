@@ -37,8 +37,15 @@ App in una pagina, senza server. Le carte restano nel telefono di chi la usa.
 9. **Andamento.** Ultimi 30 giorni contro i 60 precedenti, solo con almeno 3 vendite in ognuno.
 10. **Indici.** Tendenza e medie Cardmarket sono un dato solo e contano zero vendite. Si usano se mancano le vendite. Una o due vendite trovate in automatico non bastano a sostituirli.
 11. **Pullaxy.** È un riferimento. Sostituisce il calcolo solo con la spunta "Usalo al posto del calcolo". I valori Pullaxy già salvati prima di questa versione restano in uso.
-12. **Affidabilità, 0-100.** Qualità 35, quantità 30, recenza 20, coerenza 15. Buona da 65, media da 40. Con meno di 3 vendite non supera 35, con meno di 5 non supera 60; se le vendite distano più del doppio dall'indice non supera 35; un indice non supera 55. I pesi sono una scelta ragionata, non misurata su dati storici.
+12. **Affidabilità, 0-100.** Qualità 35, quantità 30, recenza 20, coerenza 15. Buona da 65, media da 40. Con meno di 3 vendite non supera 35, con meno di 5 non supera 60; se un secondo indice, meno confrontabile, è lontano non supera 60; un indice non supera 55. I pesi sono una scelta ragionata, non misurata su dati storici.
 13. **Spedizione.** Il prezzo è senza spedizione; se è nota viene mostrata accanto.
+
+14. **Dati discordanti.** Se le vendite (almeno 3) e l'indice principale distano 2 volte o più, l'app non dà un valore né prezzi consigliati: mostra le due cifre e chiede una verifica. Nessuna delle due è considerata giusta. La soglia si cambia in Impostazioni ("Fonti discordanti da", tra 1,2 e 10; valore di partenza `maxRatio` in `motore.js`). Se entrambe le cifre sono sotto 2 € non c'è blocco.
+    - *Confrontabili:* indice nella stessa lingua; oppure Cardmarket misto per italiano, inglese, francese, tedesco e spagnolo, con il limite scritto accanto.
+    - *Non confrontabili:* prezzi di carte inglesi per un'altra lingua, "Altra lingua", indici nati dalle stesse vendite, stati il cui valore è una riduzione sotto l'80%.
+15. **Quando mancano i consigli.** Dati insufficienti o discordanti, meno di 3 vendite, vendite poco affidabili, versione non confermata, indice che non separa due versioni, prezzo di un'altra lingua, valore instabile. Con il solo indice misto di Cardmarket i prezzi restano, con la scritta "solo indicativi".
+16. **Scelta dell'utente.** Si può usare una fonte, dopo aver spuntato "Ho controllato le singole vendite", o scrivere un valore. È indicato come scelta personale e non cambia con gli aggiornamenti.
+17. **Collezione.** Una valutazione bloccata non tocca il valore salvato: la carta è segnata "Da rivalutare". Se non aveva un valore resta fuori dal totale.
 
 **Consigli.** Per vendere in fretta: valore meno lo spazio per trattare, o la parte bassa delle vendite vere se è minore. Prezzo da mettere: valore più lo spazio per trattare. Massimo per comprarla: incasso netto della piattaforma, meno il guadagno voluto, la spedizione, la protezione acquisti e l'eventuale gradazione.
 
@@ -62,7 +69,7 @@ node --test
 
 1. Lanciare le prove.
 2. Caricare `index.html`, `motore.js`, `sw.js`, `LEGGIMI.md` e la cartella `test` nel repository. `index.html` e `motore.js` vanno caricati insieme.
-3. Se cambia `motore.js`, aumentare il numero in `motore.js?v=2` in `index.html` e `sw.js`, e `carte-v3` in `sw.js`.
+3. Se cambia `motore.js`, aumentare il numero in `motore.js?v=3` in `index.html` e `sw.js`, e `carte-v4` in `sw.js`.
 4. Aprire l'app due volte sul telefono: la seconda usa la versione nuova.
 
 **Tornare indietro.** Ricaricare i file della versione precedente dalla storia del repository, con un numero nuovo in `?v=` e in `carte-v…`. Le carte salvate restano leggibili: provato il 24/12/2026 verso le due versioni precedenti.

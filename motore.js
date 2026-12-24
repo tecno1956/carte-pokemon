@@ -16,6 +16,8 @@
     halfLife: 30,           // ogni 30 giorni una vendita pesa la metà
     madLimit: 3.5, madFloor: 0.08, // filtro anomalie con almeno 5 vendite
     fewRatio: 3,            // con 3 o 4 vendite: fuori se 3 volte sopra o sotto la mediana
+    maxRatio: 2,            // vendite e indice confrontabile: da qui in su i dati sono discordanti (si cambia in Impostazioni)
+    minValue: 2,            // se entrambe le cifre sono sotto 2 euro la differenza sono centesimi: niente blocco
     rateDays: 7             // il cambio può essere al massimo di 7 giorni prima (festivi)
   };
   const isNum = n => typeof n === 'number' && isFinite(n);
@@ -217,11 +219,22 @@
     const sp = ix.lo && ix.hi ? ix.hi / ix.lo : 1.3, base = ix.mixed || ix.shared || ix.ref ? 30 : ix.odd ? 30 : 55;
     const s = Math.max(10, Math.round(base - (sp > 1.8 ? 20 : sp > 1.3 ? 10 : 0))), why = ['un solo indice di mercato, non singole vendite'];
     if (ix.mixed) why.push('mescola lingue e stati'); if (ix.shared) why.push('non separa due versioni della carta'); if (ix.ref) why.push('riguarda carte in inglese, non la tua lingua'); if (ix.odd) why.push('valore instabile o poche vendite'); if (sp > 1.3) why.push('oscilla molto');
-    return { kind: 'indice', val: ix.val, lo: ix.lo ?? null, hi: ix.hi ?? null, n: 0, score: s, rel: label(s), why, src: ix.src };
+    return { kind: 'indice', val: ix.val, lo: ix.lo ?? null, hi: ix.hi ?? null, n: 0, score: s, rel: label(s), why, src: ix.src, date: ix.date ?? null, mixed: !!ix.mixed, shared: !!ix.shared, ref: !!ix.ref, odd: !!ix.odd, counted: !!ix.family };
   }
 
-  /* target: {mode, lang, cond, grader, grade, variant, number}. override: valore scelto apposta dall'utente */
-  function estimate({ target, records = [], index = null, override = null, now = Date.now(), from = null }) {
+  /* si possono confrontare queste vendite con questo indice? '' = sì, altrimenti il motivo */
+  function comparable(ix, used) {
+    if (ix.ref) return 'riguarda carte in inglese, non la tua lingua';
+    if (ix.no) return ix.no;
+    if (ix.family && used.length && used.every(r => r.source === ix.family)) return 'nasce dalle stesse vendite';
+    return '';
+  }
+  const ratio = (a, b) => Math.max(a, b) / Math.min(a, b);
+
+  /* index: indice principale (stessa lingua, se c'è). refs: altri indici, solo come controllo.
+     choice: scelta esplicita dell'utente: 'vendite', 'indice' oppure un numero.
+     target: {mode, lang, cond, grader, grade, variant, number}. override: valore scelto apposta dall'utente */
+  function estimate({ target, records = [], index = null, override = null, now = Date.now(), from = null, refs = [], choice = null, maxRatio = R.maxRatio }) {
     const { keep, dup } = dedupe(records), fit = [], out = [...dup];
     for (const r of keep) { const why = mismatch(r, target); why ? out.push({ ...r, why }) : fit.push(r); }
     /* oltre un anno non conta; senza data solo i prezzi scritti a mano */
@@ -241,13 +254,28 @@
       sales = { kind: 'vendite', val, lo, hi, n, score: rl.score, rel: rl.label, why: rl.why, src: s === n ? `Mediana di ${n} ${n === 1 ? 'vendita conclusa' : 'vendite concluse'}${days ? ` negli ultimi ${days} giorni` : ''}` : s ? `Mediana di ${n} prezzi, di cui ${s} ${s === 1 ? 'vendita conclusa' : 'vendite concluse'}` : `Mediana di ${n} ${n === 1 ? 'prezzo scritto' : 'prezzi scritti'} da te` };
     }
     res.sales = sales;
-    /* vendite e indice a più del doppio di distanza: uno dei due sbaglia, quindi mai "buona" o "media" */
-    if (sales && res.index && Math.abs(Math.log(sales.val / res.index.val)) > Math.log(2)) { sales.clash = true; sales.score = Math.min(sales.score, 35); sales.rel = label(sales.score); sales.why = [...sales.why, 'molto lontane dall\'indice di mercato: controlla prima di fidarti']; }
+    /* vendite contro indice. Nessuno dei due è considerato giusto: se divergono troppo il prezzo non si dà */
+    const cap = (o, s) => { o.score = Math.min(o.score, s); o.rel = label(o.score); }, lim = maxRatio > 1 ? maxRatio : R.maxRatio;
+    const apart = (a, b) => Math.max(a, b) >= R.minValue && ratio(a, b) >= lim, rest = refs.filter(x => x && x.val > 0);
+    let split = null;
+    if (sales && res.index) {
+      const no = comparable(index, used), far = ratio(sales.val, res.index.val);
+      res.notCompared = no || null;
+      if (!no && apart(sales.val, res.index.val)) split = { ratio: far, limit: lim, manual: used.every(r => r.kind === 'mano'), sales, index: res.index, dates: used.map(r => r.date && String(r.date).slice(0, 10)).filter(Boolean).sort() };
+      if (far >= lim && (!no || no === 'nasce dalle stesse vendite') || split) { sales.clash = true; cap(sales, 35); sales.why = [...sales.why, 'molto lontane dall\'indice di mercato: controlla prima di fidarti']; }
+      /* il secondo indice è meno confrontabile: abbassa la fiducia, non blocca */
+      else if (rest.some(x => !comparable(x, used) && apart(sales.val, x.val))) { cap(sales, 60); sales.why = [...sales.why, 'un secondo indice, meno confrontabile, è molto lontano']; }
+    } else if (res.index && !sales && rest.some(x => !comparable(x, []) && apart(res.index.val, x.val))) { cap(res.index, 35); res.index.why = [...res.index.why, 'due indici danno valori molto diversi']; }
+    res.split = split;
     /* una o due vendite trovate in automatico sono un indizio: non battono un indice di mercato */
     const weak = sales && sales.n < R.minSales && used.every(r => r.source === 'PokeInvest') && res.index;
     const auto = sales && !weak ? sales : res.index;
     res.auto = auto || null;
     if (override > 0) return { ...res, kind: 'scelto', val: override, lo: null, hi: null, n: 0, score: null, rel: 'non calcolata', why: ['valore scelto da te al posto del calcolo'], src: 'Valore Pullaxy, scelto da te' };
+    const picked = choice === 'vendite' ? sales : choice === 'indice' ? res.index : null;
+    if (picked || (isNum(choice) && choice > 0)) return { ...res, kind: 'scelto', val: picked ? picked.val : choice, lo: picked ? picked.lo : null, hi: picked ? picked.hi : null, n: picked ? picked.n : 0, score: null, rel: 'non calcolata', why: ['scelta tua, non un prezzo verificato automaticamente'], src: picked ? `${picked.src}. Fonte scelta da te` : 'Valore scritto da te' };
+    /* con una o due vendite il campione è troppo piccolo per dire chi sbaglia: resta la stima, ma senza consigli (vedi hold) */
+    if (split && sales.n >= R.minSales) return { ...res, kind: 'discordante', val: null, lo: null, hi: null, n: sales.n, score: Math.min(35, sales.score), rel: 'bassa', why: sales.why, src: '' };
     if (!auto) return { ...res, kind: 'insufficiente', val: null, lo: null, hi: null, n: 0, score: 0, rel: 'bassa', why: ['dati insufficienti'], src: '' };
     return { ...res, ...auto };
   }
@@ -260,8 +288,18 @@
   const maxBuy = (val, f, margin) => Math.max(0, (net(val, f) * (1 - (margin || 0) / 100) - (f.buyFix || 0) - (f.ship || 0) - (f.grading || 0)) / (1 + (f.buyPct || 0) / 100));
   function deal(ask, val, f, margin) { const cost = totalCost(ask, f), inc = net(val, f), gain = inc - cost; return { cost, net: inc, gain, margin: inc > 0 ? gain / inc * 100 : null, ok: ask <= maxBuy(val, f, margin) + 1e-9 }; }
   const nice = n => n >= 20 ? Math.round(n) : n >= 2 ? Math.round(n * 2) / 2 : Math.max(1, Math.round(n * 10) / 10);
+  /* perché NON dare prezzi consigliati; '' = si possono dare. confirmed: la versione della carta è sicura */
+  function hold(e, confirmed = true) {
+    if (!e || e.kind === 'insufficiente') return 'dati insufficienti';
+    if (e.kind === 'discordante') return 'dati discordanti';
+    if (!confirmed) return 'versione non confermata';
+    if (e.kind === 'scelto') return '';
+    if (e.split) return 'poche vendite e molto lontane dall\'indice';
+    if (e.kind === 'vendite') return e.n < R.minSales ? 'meno di 3 vendite' : e.rel === 'bassa' ? 'vendite poco affidabili' : '';
+    return e.shared ? 'il prezzo non separa due versioni della carta' : e.ref ? 'prezzo di carte in inglese, non della tua lingua' : e.odd ? 'valore instabile o poche vendite' : '';
+  }
   function advice(e, f, haggle, margin) {
-    if (!e || !(e.val > 0)) return null;
+    if (!e || e.kind === 'discordante' || !(e.val > 0)) return null;
     const h = (haggle || 0) / 100, low = e.val * (1 - h), real = e.kind === 'vendite' && e.n >= 5 && e.lo > 0;
     /* rapida: il prezzo più basso tra "valore meno trattativa" e la parte bassa delle vendite vere, mai sotto il 60% */
     const quick = Math.max(e.val * .6, real ? Math.min(low, e.lo) : low);
@@ -278,5 +316,5 @@
     return o;
   }
 
-  return { R, median, wquantile, toEur, age, langOf, condOf, gradeOf, graderOf, variantOf, isLot, isFake, samePrint, numberOf, record, fromPokeInvest, dedupe, mismatch, outliers, weight, periods, reliability, fromIndex, estimate, totalCost, net, maxBuy, deal, nice, advice, flow, CONDS };
+  return { R, median, wquantile, toEur, age, langOf, condOf, gradeOf, graderOf, variantOf, isLot, isFake, samePrint, numberOf, record, fromPokeInvest, dedupe, mismatch, outliers, weight, periods, reliability, fromIndex, estimate, totalCost, net, maxBuy, deal, nice, hold, advice, flow, CONDS };
 });
